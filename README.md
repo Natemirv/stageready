@@ -11,7 +11,7 @@ I work with two real estate agents. Before a listing gets staged, they walk the 
 ## Features
 
 - **One recording for the whole house.** Tap the mic once, walk through, and say each room name followed by what needs to happen
-- **AI sorting** turns the recording into rooms and clean task bullets (Claude Haiku, through a small Cloudflare Worker so the API key never touches the page). If there's no signal, basic on-device sorting takes over
+- **AI sorting** turns the recording into rooms and clean task bullets (Claude Sonnet with a detailed staging-expert prompt and worked example, through a small Cloudflare Worker so the API key never touches the page). If there's no signal, basic on-device sorting takes over
 - **Review and edit** every room and task before making the PDF
 - **Owner vs. team tags.** End a task with "our team will do it" and it's tagged for the agents' team automatically, or tap to switch
 - **Branded PDF** with the brokerage logo, organized by room, owner tasks first
