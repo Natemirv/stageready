@@ -409,6 +409,7 @@ function render(){
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
   let html;
   if (parts[0] === "c") { renderChecklist(location.hash.slice(4)); return; }
+  if (parts[0] === "import") { importData(location.hash.slice(9)); return; }
   document.body.classList.remove("ck");
   if (parts[0] === "settings") html = viewSettings();
   else if (parts[0] === "w" && findWalk(parts[1])) {
@@ -438,6 +439,10 @@ function viewHome(){
   const walks = all.filter(w => !isJob(w)), jobs = all.filter(isJob);
   return topbar("StageReady", null, `<button class="icon-btn" data-go="#/settings" aria-label="Settings">${ICON.gear}</button>`) + `
   <main>
+    ${OLD_HOST ? `<div class="card pending" style="padding:16px;margin-bottom:16px">
+      <div style="font-weight:700">StageReady has a new address</div>
+      <div style="font-size:14px;color:var(--muted);margin:4px 0 12px">Tap below to open it with your walkthroughs and settings. Then add it to your Home Screen and enter the passcode in Settings once.</div>
+      <button class="btn btn-primary" data-act="move-host">Open the new StageReady</button></div>` : ""}
     <div class="hero">
       <img src="${esc(logoSrc())}" alt="${esc(s.brokerage)}">
       <div class="team">${esc(s.teamName)}</div>
@@ -1089,6 +1094,30 @@ async function sharePDF(w, withText){
   }
 }
 
+/* ---------- Moving to the new address ----------
+   The app moved from GitHub Pages to Cloudflare Pages. Phone storage belongs to
+   one address, so this carries walkthroughs and settings across in the link
+   (everything except the passcode). */
+const NEW_HOST = "https://stageready.pages.dev/";
+const OLD_HOST = location.hostname === "natemirv.github.io";
+async function moveHost(){
+  const settings = Object.assign({}, db.settings, { aiPass: "" });
+  const data = await encodeModel({ walks: db.walks, settings });
+  location.href = NEW_HOST + "#/import/" + data;
+}
+async function importData(data){
+  try {
+    const inc = await decodeModel(data);
+    (inc.walks || []).forEach(w => { if (!findWalk(w.id)) db.walks.push(w); });
+    const pass = db.settings.aiPass;
+    if (inc.settings) db.settings = Object.assign(defaultSettings(), inc.settings, { aiPass: pass || "", aiUrl: defaultSettings().aiUrl });
+    save();
+    history.replaceState(null, "", location.pathname + "#/");
+    render();
+    toast(`Moved ${(inc.walks || []).length} item${(inc.walks || []).length === 1 ? "" : "s"}. Enter the passcode in Settings.`);
+  } catch(e) { history.replaceState(null, "", location.pathname + "#/"); render(); toast("Couldn't bring the old data over."); }
+}
+
 /* ---------- Share link ----------
    The whole checklist rides inside the link (after the #), compressed.
    Nothing is uploaded or stored on a server, and the # part never reaches one. */
@@ -1328,6 +1357,7 @@ const actions = {
     setTimeout(() => document.querySelector('[data-walk="address"]')?.focus(), 80);
   },
   "test-ai": (w, b) => testAI(b),
+  "move-host": () => moveHost(),
   "sort": (w, b) => sortWalk(w, b),
   "sort-basic": (w, b) => sortWalk(w, b, "basic"),
   "add-room": w => { const r = { id: uid(), name:"", sub:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`); },
