@@ -1,6 +1,7 @@
 // StageReady AI sorter: a Cloudflare Worker that keeps the Anthropic API key
 // off the public page. The app sends the walkthrough transcript here; this
-// Worker asks Claude Haiku to sort it into rooms and tasks and returns JSON.
+// Worker asks Claude to sort it into rooms and tasks (or, for crew jobs, into
+// stops) and returns JSON.
 //
 // Secrets to set in the Cloudflare dashboard (Settings > Variables and Secrets):
 //   ANTHROPIC_API_KEY  your key from the Claude Console
@@ -103,6 +104,65 @@ Output:
 
 Note how the rug was dropped because the agent changed their mind, and how "artwork wrap it pack it we'll replace it" became one team task.`;
 
+const JOB_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["bring", "stops"],
+  properties: {
+    bring: { type: "array", items: { type: "string" } },
+    stops: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "address", "tasks"],
+        properties: {
+          name: { type: "string" },
+          address: { type: "string" },
+          tasks: { type: "array", items: { type: "string" } },
+        },
+      },
+    },
+  },
+};
+
+const JOB_SYSTEM = `You are the operations coordinator for a real estate team that stages homes. You turn an agent's spoken or typed instructions for their crew (movers, stagers, helpers) into a clear, ordered job checklist that a worker can follow on their phone without calling anyone.
+
+## Input
+Raw speech-to-text or quick typing: run-on sentences, filler, recognition errors, self-corrections ("the blue couch, no the gray one"), and details given out of order ("oh and before you leave the storage unit grab the lamps").
+
+## Output
+- bring: things the crew must bring or load before the first stop (tools, blankets, dolly, keys, codes to have ready, bedding, art). Empty array if none.
+- stops: the places in the order the crew should visit them. For each stop:
+  - name: a short label of what the place is ("Storage unit", "Berrian Road listing", "Willow Drive house", "Office"). If the agent gives an owner or street name, use it.
+  - address: the street address, unit number or location exactly as given ("Unit 214, CubeSmart on Main St"). Empty string if none was said. Never invent one.
+  - tasks: ordered steps at that stop, in the order they should happen there. Each step is one clear action that starts with a verb (Pick up, Load, Unload, Move, Place, Hang, Make, Remove, Bring, Lock, Text). Include the specific item, color, quantity, room and destination ("Load the two white staging chairs from the back left corner", "Place the gray sofa against the living room's long wall").
+- When an item moves between stops, make it explicit at both ends: "Load the gray sofa" at the pickup stop and "Unload the gray sofa and place it in the living room" at the drop-off stop.
+- Put access info (lockbox code, gate code, who lets them in) as the first task of that stop, worded exactly as given.
+- If the order of stops isn't stated, use the most sensible route order implied (pick up before you drop off) and otherwise the order mentioned.
+- End a stop with any closing step the agent mentioned (lock up, take photos, text when done).
+- Apply self-corrections, merge duplicates, drop filler and small talk. Fix obvious recognition errors. Never invent items, addresses, codes or steps.
+
+## Example
+Transcript:
+okay so tomorrow um first go to the storage unit it's the cubesmart on main street unit 214
+grab the two white chairs and the gold mirror and uh the round rug
+bring moving blankets and the dolly obviously
+then go to 48 willow drive lockbox code is 4417
+chairs go in the dining room mirror over the fireplace in the living room rug goes in the living room too under the coffee table
+oh and take the brown recliner out of the family room bring it back to storage
+text me photos when you're done
+
+Output:
+{"bring":["Moving blankets","Dolly"],
+ "stops":[
+  {"name":"Storage unit","address":"CubeSmart on Main Street, Unit 214","tasks":["Load the two white chairs","Load the gold mirror","Load the round rug"]},
+  {"name":"Willow Drive house","address":"48 Willow Drive","tasks":["Open the lockbox with code 4417","Place the two white chairs in the dining room","Hang the gold mirror over the living room fireplace","Lay the round rug under the living room coffee table","Load the brown recliner from the family room","Text photos of the finished rooms"]},
+  {"name":"Storage unit","address":"CubeSmart on Main Street, Unit 214","tasks":["Unload the brown recliner into the unit"]}
+ ]}
+
+Note how the recliner gets a load step at the house and an unload step back at storage, and the late "text me photos" became the last step at the house.`;
+
 function cors(origin) {
   return {
     "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
@@ -141,6 +201,7 @@ export default {
     if (!transcript) return json({ error: "Empty transcript" }, 400, origin);
     if (transcript.length > MAX_TRANSCRIPT_CHARS) return json({ error: "Transcript is too long" }, 413, origin);
     const teamName = String(body.teamName || "the agents").slice(0, 80);
+    const isJob = body.mode === "job";
 
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -153,8 +214,8 @@ export default {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 16000,
-        system: SYSTEM + `\n\nThe agents' team is ${teamName}.`,
-        output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+        system: (isJob ? JOB_SYSTEM : SYSTEM) + `\n\nThe agents' team is ${teamName}.`,
+        output_config: { effort: "medium", format: { type: "json_schema", schema: isJob ? JOB_SCHEMA : SCHEMA } },
         fallbacks: "default",   // if the model declines, the API retries on a fallback model
         messages: [{ role: "user", content: `<transcript>\n${transcript}\n</transcript>` }],
       }),
@@ -171,6 +232,7 @@ export default {
     const text = (msg.content || []).filter(b => b.type === "text").map(b => b.text).join("");
     let data;
     try { data = JSON.parse(text); } catch { return json({ error: "AI returned an unreadable answer" }, 502, origin); }
+    if (isJob) return json({ bring: data.bring || [], stops: data.stops || [], usage: msg.usage }, 200, origin);
     return json({ rooms: data.rooms || [], usage: msg.usage }, 200, origin);
   },
 };

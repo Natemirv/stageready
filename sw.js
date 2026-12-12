@@ -1,5 +1,5 @@
 // StageReady offline cache. Bump VERSION when you change files.
-const VERSION = "stageready-v9";
+const VERSION = "stageready-v10";
 const FILES = ["./", "index.html", "jspdf.umd.min.js", "logo.png", "manifest.json", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

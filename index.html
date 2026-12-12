@@ -177,6 +177,37 @@ main{max-width:640px;margin:0 auto;padding:16px 16px calc(140px + var(--safe-b))
 .spinner{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .footer-note{text-align:center;color:#a39e92;font-size:12px;margin-top:28px}
+.link-chip{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line);color:var(--green);font-size:14px;font-weight:600}
+.link-chip b{white-space:nowrap;font-weight:600}
+.link-chip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-weight:500}
+.tag-job{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--gold);text-transform:uppercase}
+/* Shared checklist page (what the homeowner or worker sees) */
+.ck-head{background:var(--card);border-bottom:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top)) 20px 18px;text-align:center}
+.ck-head img{height:38px;max-width:170px;object-fit:contain}
+.ck-head .kind{font-size:12px;font-weight:700;letter-spacing:1.4px;color:var(--gold);text-transform:uppercase;margin-top:12px}
+.ck-head h1{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--green);font-size:26px;line-height:1.2;margin:4px 0 2px;font-weight:600}
+.ck-head .sub{color:var(--muted);font-size:14px}
+.ck-progress{position:sticky;top:0;z-index:10;background:var(--bg);padding:12px 16px 10px}
+.ck-progress .bar{height:10px;border-radius:5px;background:#e3dfd5;overflow:hidden}
+.ck-progress .bar i{display:block;height:100%;background:var(--green);border-radius:5px;transition:width .25s}
+.ck-progress .lbl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:7px}
+.ck-progress .lbl span{color:var(--muted);font-weight:500}
+.ck-howto{font-size:15px;color:var(--ink);background:var(--gold-soft);border-radius:12px;padding:12px 14px;margin:4px 0 6px;line-height:1.45}
+.ck-sec{margin-top:18px}
+.ck-sec h2{font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--green);margin:0 4px 6px;display:flex;justify-content:space-between;gap:10px}
+.ck-sec h2 span{color:var(--muted);font-weight:600;letter-spacing:.3px}
+.ck-addr{display:block;margin:-2px 4px 8px;font-size:15px;color:var(--green);font-weight:600;text-decoration:none}
+.ck-row{display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;padding:15px 16px;border-top:1px solid var(--line);font-size:17px;line-height:1.4;color:var(--ink);min-height:58px}
+.ck-row:first-child{border-top:0}
+.ck-box{width:28px;height:28px;border-radius:8px;border:2px solid #b9b2a3;flex:none;display:grid;place-items:center;margin-top:-2px;background:#fff;transition:.15s}
+.ck-box svg{width:18px;height:18px;opacity:0}
+.ck-row.done .ck-box{background:var(--green);border-color:var(--green)}
+.ck-row.done .ck-box svg{opacity:1}
+.ck-row.done .ck-t{color:#9a9488;text-decoration:line-through}
+.ck-t{flex:1}
+.ck-team{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:var(--green);color:#fff;font-size:11px;font-weight:700;letter-spacing:.4px;vertical-align:2px;text-decoration:none}
+.ck-row.team .ck-t{color:var(--muted)}
+.ck-done{text-align:center;padding:18px;color:var(--green);font-weight:700;font-size:17px}
 </style>
 </head>
 <body>
@@ -245,6 +276,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const findWalk = id => db.walks.find(w => w.id === id);
+const isJob = w => !!w && w.kind === "job";
+const secWord = (w, n) => isJob(w) ? (n === 1 ? "stop" : "stops") : (n === 1 ? "room" : "rooms");
 const countItems = w => w.rooms.reduce((n, r) => n + r.items.filter(i => i.text.trim()).length, 0);
 function fmtDate(iso, long){
   if(!iso) return "";
@@ -375,6 +408,8 @@ function render(){
   const app = document.getElementById("app");
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
   let html;
+  if (parts[0] === "c") { renderChecklist(location.hash.slice(4)); return; }
+  document.body.classList.remove("ck");
   if (parts[0] === "settings") html = viewSettings();
   else if (parts[0] === "w" && findWalk(parts[1])) {
     const w = findWalk(parts[1]);
@@ -399,7 +434,8 @@ function topbar(title, back, right=""){
 /* ---------- Views ---------- */
 function viewHome(){
   const s = db.settings;
-  const walks = [...db.walks].sort((a,b) => (b.updated||0) - (a.updated||0));
+  const all = [...db.walks].sort((a,b) => (b.updated||0) - (a.updated||0));
+  const walks = all.filter(w => !isJob(w)), jobs = all.filter(isJob);
   return topbar("StageReady", null, `<button class="icon-btn" data-go="#/settings" aria-label="Settings">${ICON.gear}</button>`) + `
   <main>
     <div class="hero">
@@ -408,7 +444,7 @@ function viewHome(){
       <h2 class="app serif">Staging Walkthroughs</h2>
     </div>
     <button class="btn btn-primary" data-act="new-walk">${ICON.plus} New walkthrough</button>
-    <div class="section-label"><span>Recent</span></div>
+    <div class="section-label"><span>Walkthroughs</span></div>
     ${walks.length ? walks.map(w => {
       const n = countItems(w);
       return `<button class="card list-card" data-go="#/w/${w.id}">
@@ -416,18 +452,30 @@ function viewHome(){
         <div class="sub">${esc(fmtDate(w.date))} · ${w.rooms.length} room${w.rooms.length===1?"":"s"}</div></div>
         <span class="badge ${n?"":"zero"}">${n}</span><span class="chev">${ICON.chev}</span></button>`;
     }).join("") : `<div class="empty">No walkthroughs yet.<br>Tap <b>New walkthrough</b> when you arrive at the property.</div>`}
+    <div class="section-label" style="margin-top:26px"><span>Crew jobs</span></div>
+    <button class="btn btn-ghost" data-act="new-job">${ICON.plus} New crew job</button>
+    ${jobs.map(w => {
+      const n = countItems(w), stops = w.rooms.filter(r => r.name !== BRING).length;
+      return `<button class="card list-card" style="margin-top:10px" data-go="#/w/${w.id}">
+        <div class="meta"><div class="title">${esc(w.address || "Untitled job")}</div>
+        <div class="sub">${esc([w.owner, fmtDate(w.stagingDate || w.date)].filter(Boolean).join(" · "))} · ${stops} stop${stops===1?"":"s"}</div></div>
+        <span class="badge ${n?"":"zero"}">${n}</span><span class="chev">${ICON.chev}</span></button>`;
+    }).join("") || `<div class="empty" style="padding:12px 16px 0">Dictate instructions for your crew (storage pickups, moves between houses) and send them a checklist they can tick off.</div>`}
     <div class="footer-note">Everything is saved on this phone only.</div>
   </main>`;
 }
 
 function viewWalk(w){
-  const n = countItems(w);
-  return topbar(w.address || "New walkthrough", "#/") + `
+  const n = countItems(w), job = isJob(w);
+  return topbar(w.address || (job ? "New crew job" : "New walkthrough"), "#/") + `
   <main>
-    <div class="card">
+    <div class="card">${job ? `
+      <div class="field"><label>Job name</label><input data-walk="address" value="${esc(w.address)}" placeholder="e.g. Stage 48 Willow Drive" autocomplete="off"></div>
+      <div class="field"><label>Worker name (optional)</label><input data-walk="owner" value="${esc(w.owner)}" placeholder="e.g. Mike" autocomplete="off"></div>
+      <div class="field"><label>Job date (optional)</label><input type="date" data-walk="stagingDate" value="${esc(w.stagingDate)}"></div>` : `
       <div class="field"><label>Property address</label><input data-walk="address" value="${esc(w.address)}" placeholder="123 Main Street" autocomplete="off"></div>
       <div class="field"><label>Homeowner name (optional)</label><input data-walk="owner" value="${esc(w.owner)}" placeholder="e.g. Alex Morgan" autocomplete="off"></div>
-      <div class="field"><label>Staging date (optional)</label><input type="date" data-walk="stagingDate" value="${esc(w.stagingDate)}"></div>
+      <div class="field"><label>Staging date (optional)</label><input type="date" data-walk="stagingDate" value="${esc(w.stagingDate)}"></div>`}
     </div>
     ${(w.transcript || "").trim() ? `
     <div class="card pending" style="margin-top:16px;padding:16px">
@@ -441,26 +489,26 @@ function viewWalk(w){
       ${w.sortError ? `<button class="btn" style="margin-top:6px;font-size:14px;color:var(--muted);font-weight:500" data-act="sort-basic">No signal? Sort without AI (less accurate)</button>` : ""}
       <details style="margin-top:10px"><summary style="font-size:14px;color:var(--muted)">Show what was recorded</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(w.transcript)}</div></details>
     </div>` : `
-    <button class="btn btn-primary" style="margin-top:16px;padding:18px" data-go="#/w/${w.id}/record">${ICON.mic} ${w.rooms.length ? "Record more" : "Start walkthrough"}</button>`}
+    <button class="btn btn-primary" style="margin-top:16px;padding:18px" data-go="#/w/${w.id}/record">${ICON.mic} ${w.rooms.length ? "Record more" : (job ? "Dictate the job" : "Start walkthrough")}</button>`}
     <div class="hint" style="text-align:left;padding:8px 4px 0">${aiReady() ? "AI sorting is connected." : `AI sorting isn't connected on this phone yet. <a href="#/settings" style="color:var(--green);font-weight:600">Set it up</a>`}</div>
-    <div class="section-label"><span>Rooms</span><span>${n} task${n===1?"":"s"}</span></div>
-    ${w.rooms.length ? "" : `<div class="empty" style="padding:8px 16px 16px">Tap <b>Start walkthrough</b> and talk your way through the house. Rooms and tasks show up here.</div>`}
+    <div class="section-label"><span>${job ? "Stops" : "Rooms"}</span><span>${n} ${job ? "step" : "task"}${n===1?"":"s"}</span></div>
+    ${w.rooms.length ? "" : `<div class="empty" style="padding:8px 16px 16px">${job ? `Tap <b>Dictate the job</b> and explain where the crew goes and what they move. Stops and steps show up here.` : `Tap <b>Start walkthrough</b> and talk your way through the house. Rooms and tasks show up here.`}</div>`}
     ${w.rooms.map(r => {
       const c = r.items.filter(i => i.text.trim()).length;
       const t = r.items.filter(i => i.text.trim() && i.team).length;
       return `<button class="card list-card" data-go="#/w/${w.id}/r/${r.id}">
-        <div class="meta"><div class="title">${esc(r.name || "Unnamed room")}</div>
-        <div class="sub">${c ? `${c - t} for owner${t ? ` · ${t} for ${esc(db.settings.teamTag)} team` : ""}` : "No tasks yet"}</div>
+        <div class="meta"><div class="title">${esc(r.name || (job ? "Unnamed stop" : "Unnamed room"))}</div>
+        <div class="sub">${job ? esc(r.sub || `${c} step${c===1?"":"s"}`) : (c ? `${c - t} for owner${t ? ` · ${t} for ${esc(db.settings.teamTag)} team` : ""}` : "No tasks yet")}</div>
         ${c ? `<div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.items.filter(i => i.text.trim()).map(i => i.text).join(" · "))}</div>` : ""}</div>
         <span class="badge ${c?"":"zero"}">${c}</span><span class="chev">${ICON.chev}</span></button>`;
     }).join("")}
     <div class="stack">
-      <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add room by hand</button>
-      ${n ? `<button class="btn btn-ghost" data-go="#/w/${w.id}/review">Review all tasks</button>` : ""}
-      <button class="btn btn-primary" data-go="#/w/${w.id}/finish" ${n ? "" : "disabled style='opacity:.45'"}>${ICON.doc} Finish &amp; create PDF</button>
+      <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add ${job ? "stop" : "room"} by hand</button>
+      ${n ? `<button class="btn btn-ghost" data-go="#/w/${w.id}/review">Review all ${job ? "steps" : "tasks"}</button>` : ""}
+      <button class="btn btn-primary" data-go="#/w/${w.id}/finish" ${n ? "" : "disabled style='opacity:.45'"}>${ICON.share} Finish &amp; send checklist</button>
     </div>
     ${(w.transcripts || []).length ? `<details class="card" style="margin-top:16px;padding:12px 16px"><summary style="font-weight:600;color:var(--green)">Original recording (${wordCount(w.transcripts.join(" "))} words)</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:10px;color:var(--ink)">${esc(w.transcripts.join("\n\n"))}</div></details>` : ""}
-    <button class="danger-link" data-act="del-walk">Delete walkthrough</button>
+    <button class="danger-link" data-act="del-walk">Delete ${job ? "job" : "walkthrough"}</button>
   </main>`;
 }
 
@@ -470,7 +518,8 @@ function viewRecord(w){
   return topbar(w.address || "Walkthrough", `#/w/${w.id}`) + `
   <main style="padding-bottom:calc(130px + var(--safe-b))">
     ${aiReady() ? "" : `<div class="rec-tip" style="background:#f6e3de;color:#7a2f1f">AI sorting isn't connected on this phone yet. You can still record, but connect it in <a href="#/settings" style="color:#7a2f1f;font-weight:700">Settings</a> before you tap Done.</div>`}
-    <div class="rec-tip">Walk in and say the room name, then what needs to happen. Example: <i>"Kitchen. Clear everything off the counters. Take the magnets off the fridge. Living room. Move the piano, our team will do it."</i></div>
+    ${isJob(w) ? `<div class="rec-tip">Explain the job in order: each place, the address or unit, what to pick up, and where it goes. Example: <i>"Bring blankets and the dolly. First the storage unit, CubeSmart on Main Street, unit 214. Grab the two white chairs and the gold mirror. Then 48 Willow Drive, lockbox code 4417. Chairs go in the dining room, mirror over the fireplace."</i></div>`
+    : `<div class="rec-tip">Walk in and say the room name, then what needs to happen. Example: <i>"Kitchen. Clear everything off the counters. Take the magnets off the fridge. Living room. Move the piano, our team will do it."</i></div>`}
     <div class="card">
       <div class="rec-status"><span class="rec-dot" id="recDot"></span><span id="recLabel">Ready</span><span class="rec-time" id="recWords"></span></div>
       <div class="transcript" id="recLive" style="display:none"></div>
@@ -491,7 +540,7 @@ function recUI(){
   const R = recorder, dot = document.getElementById("recDot"); if (!dot) return;
   const on = !!(R && R.on);
   dot.classList.toggle("on", on);
-  document.getElementById("recLabel").textContent = on ? "Listening. Talk your way through the house." : (R && R.blocked ? "Paused. Tap the mic to resume." : ((recorder || (findWalkFromHash()||{}).transcript) ? "Paused" : "Tap the mic to start"));
+  document.getElementById("recLabel").textContent = on ? (isJob(R.w) ? "Listening. Explain the job." : "Listening. Talk your way through the house.") : (R && R.blocked ? "Paused. Tap the mic to resume." : ((recorder || (findWalkFromHash()||{}).transcript) ? "Paused" : "Tap the mic to start"));
   const btn = document.getElementById("recBtn");
   btn.classList.toggle("listening", on); btn.innerHTML = on ? ICON.stop : ICON.mic;
   const live = document.getElementById("recLive"), ta = document.getElementById("recText");
@@ -610,17 +659,35 @@ function mergeRooms(w, rooms){
   });
   return added;
 }
-async function aiSort(text){
+const BRING = "Bring with you";
+// Crew jobs: a "Bring with you" section first, then each stop in order
+function mergeJob(w, data){
+  let added = 0;
+  const bring = (data.bring || []).map(cleanSpoken).filter(Boolean);
+  if (bring.length) {
+    let r = w.rooms.find(x => x.name === BRING);
+    if (!r) { r = { id: uid(), name: BRING, sub: "", items: [] }; w.rooms.unshift(r); }
+    bring.forEach(t => { r.items.push({ id: uid(), text: t, team: false }); added++; });
+  }
+  (data.stops || []).forEach(st => {
+    const items = (st.tasks || []).map(t => cleanSpoken(typeof t === "string" ? t : t.text || "")).filter(Boolean);
+    if (!items.length) return;
+    w.rooms.push({ id: uid(), name: String(st.name || "Stop").trim() || "Stop", sub: String(st.address || "").trim(), items: items.map(text => ({ id: uid(), text, team: false })) });
+    added += items.length;
+  });
+  return added;
+}
+async function aiSort(text, mode){
   const s = db.settings;
   if (!s.aiUrl || !s.aiPass) throw new Error("not set up");
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 90000);
   try {
     const res = await fetch(s.aiUrl, { method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "X-App-Passcode": s.aiPass.trim() },
-      body: JSON.stringify({ transcript: text, teamName: s.teamName }) });
+      body: JSON.stringify({ transcript: text, teamName: s.teamName, mode: mode || "home" }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ("error " + res.status));
-    return data.rooms || [];
+    return mode === "job" ? { bring: data.bring || [], stops: data.stops || [] } : (data.rooms || []);
   } finally { clearTimeout(timer); }
 }
 const aiReady = () => !!((db.settings.aiUrl || "").trim() && (db.settings.aiPass || "").trim());
@@ -645,12 +712,12 @@ async function sortWalk(w, btn, mode){
   const ta = document.getElementById("recText"); if (ta && ta.style.display !== "none") { w.transcript = ta.value; }
   const text = (w.transcript || "").trim();
   if (!text) { toast("Nothing recorded yet."); return; }
-  let rooms, how = mode === "basic" ? "basic" : "ai";
+  let rooms, how = mode === "basic" ? "basic" : "ai", job = isJob(w);
   if (how === "ai") {
     if (!aiReady()) { w.sortError = "AI sorting isn't connected on this phone. Open Settings, enter the passcode, and tap Test connection."; touch(w); if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render(); return; }
     sorting = true;
     if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Sorting with AI…`; }
-    try { rooms = await aiSort(text); w.sortError = ""; }
+    try { rooms = await aiSort(text, job ? "job" : "home"); w.sortError = ""; }
     catch(e) {
       sorting = false;
       w.sortError = navigator.onLine === false ? "No internet connection right now. Your recording is saved. Tap Sort with AI again once you have signal."
@@ -658,11 +725,12 @@ async function sortWalk(w, btn, mode){
       touch(w); if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render(); return;
     }
     sorting = false;
-  } else rooms = ruleSort(text);
-  const added = mergeRooms(w, rooms);
+  } else rooms = job ? { bring: [], stops: [{ name: "Job steps", address: "", tasks: text.split(/\n+|(?<=[.!?])\s+/) }] } : ruleSort(text);
+  const added = job ? mergeJob(w, rooms) : mergeRooms(w, rooms);
+  const nSec = job ? (rooms.stops || []).length : rooms.length;
   w.transcripts = (w.transcripts || []).concat([text]); // keep the original words
   w.transcript = ""; w.sortError = ""; recorder = null; touch(w);
-  toast(how === "ai" ? `Sorted ${added} task${added===1?"":"s"} into ${rooms.length} room${rooms.length===1?"":"s"}. Check each room.` : `Basic sort made ${added} tasks. Please check them carefully.`);
+  toast(how === "ai" ? `Sorted ${added} ${job ? "step" : "task"}${added===1?"":"s"} into ${nSec} ${secWord(w, nSec)}. Please check them.` : `Basic sort made ${added} ${job ? "steps" : "tasks"}. Please check them carefully.`);
   go(added ? `#/w/${w.id}/review` : `#/w/${w.id}`);
 }
 
@@ -675,20 +743,21 @@ function bindRecord(w){
 }
 
 function viewRoom(w, r){
-  const tag = db.settings.teamTag;
-  return topbar(w.address || "Walkthrough", `#/w/${w.id}`) + `
+  const tag = db.settings.teamTag, job = isJob(w);
+  return topbar(w.address || (job ? "Crew job" : "Walkthrough"), `#/w/${w.id}`) + `
   <main>
     <div class="card room-name">
-      <input id="roomName" value="${esc(r.name)}" placeholder="Name this room" autocomplete="off">
-      <button class="mini-mic" id="roomMic" aria-label="Say room name">${ICON.mic}</button>
+      <input id="roomName" value="${esc(r.name)}" placeholder="${job ? "Name this stop" : "Name this room"}" autocomplete="off">
+      <button class="mini-mic" id="roomMic" aria-label="Say the name">${ICON.mic}</button>
     </div>
-    ${r.name ? "" : `<div class="chips">${ROOM_PRESETS.map(p => `<button class="chip" data-preset="${esc(p)}">${esc(p)}</button>`).join("")}</div>`}
+    ${job ? `<div class="card" style="margin-top:10px"><div class="field"><label>Address or unit (optional)</label><input id="roomSub" value="${esc(r.sub || "")}" placeholder="e.g. 48 Willow Drive" autocomplete="off"></div></div>` : ""}
+    ${r.name || job ? "" : `<div class="chips">${ROOM_PRESETS.map(p => `<button class="chip" data-preset="${esc(p)}">${esc(p)}</button>`).join("")}</div>`}
     <div class="section-label"><span>Tasks</span><span id="taskCount"></span></div>
     <div class="card"><ul class="items" id="items"></ul></div>
     <p class="hint" id="itemsHint"></p>
     <div class="stack" style="margin-top:18px">
-      <button class="btn btn-ghost" data-act="next-room">${ICON.plus} Next room</button>
-      <button class="danger-link" style="margin-top:8px" data-act="del-room">Delete this room</button>
+      <button class="btn btn-ghost" data-act="next-room">${ICON.plus} Next ${job ? "stop" : "room"}</button>
+      <button class="danger-link" style="margin-top:8px" data-act="del-room">Delete this ${job ? "stop" : "room"}</button>
     </div>
   </main>
   <div class="dock"><div class="dock-inner">
@@ -700,32 +769,33 @@ function viewRoom(w, r){
       </div>
       <button class="big-mic" id="bigMic" aria-label="Dictate a task">${ICON.mic}</button>
     </div>
-    <div class="team-default">New tasks go to
+    <div class="team-default" ${job ? 'style="display:none"' : ""}>New tasks go to
       <span class="seg"><button data-def="0" class="${teamDefault?"":"on"}">Owner</button><button data-def="1" class="${teamDefault?"on":""}">${esc(tag)} team</button></span>
     </div>
   </div></div>`;
 }
 
-function itemsHTML(r){
+function itemsHTML(r, job){
   const tag = db.settings.teamTag;
   return r.items.map((i, n) => `<li class="item" data-id="${i.id}">
       <span class="num">${n+1}</span>
       <textarea rows="1" data-item="${i.id}">${esc(i.text)}</textarea>
       <div class="actions">
-        <span class="who-seg"><button class="${i.team?"":"on"}" data-who="${i.id}" data-v="0">Owner</button><button class="${i.team?"on team":""}" data-who="${i.id}" data-v="1">${esc(tag)}</button></span>
+        ${job ? "" : `<span class="who-seg"><button class="${i.team?"":"on"}" data-who="${i.id}" data-v="0">Owner</button><button class="${i.team?"on team":""}" data-who="${i.id}" data-v="1">${esc(tag)}</button></span>`}
         <button class="del" data-del="${i.id}" aria-label="Delete">${ICON.x}</button>
       </div></li>`).join("");
 }
 
 function viewReview(w){
-  const rooms = w.rooms.filter(r => r.items.length);
-  return topbar("Review tasks", `#/w/${w.id}`) + `
+  const rooms = w.rooms.filter(r => r.items.length), job = isJob(w);
+  return topbar(job ? "Review steps" : "Review tasks", `#/w/${w.id}`) + `
   <main>
-    <p class="hint" style="text-align:left;padding:0 4px 4px">Check every task. Tap <b>Owner</b> or <b>${esc(db.settings.teamTag)}</b> to set who handles it, tap the text to edit it, or tap × to remove it.</p>
-    ${rooms.map(r => `<div class="section-label"><span>${esc(r.name || "Unnamed room")}</span><a href="#/w/${w.id}/r/${r.id}" style="color:var(--green);text-transform:none;letter-spacing:0">Edit room</a></div>
-      <div class="card" data-room="${r.id}"><ul class="items">${itemsHTML(r)}</ul></div>`).join("") || `<div class="empty">No tasks yet.</div>`}
+    <p class="hint" style="text-align:left;padding:0 4px 4px">${job ? "Check every stop and step. Tap the text to edit it, or tap × to remove it. To change an address, tap Edit stop." : `Check every task. Tap <b>Owner</b> or <b>${esc(db.settings.teamTag)}</b> to set who handles it, tap the text to edit it, or tap × to remove it.`}</p>
+    ${rooms.map(r => `<div class="section-label"><span>${esc(r.name || (job ? "Unnamed stop" : "Unnamed room"))}</span><a href="#/w/${w.id}/r/${r.id}" style="color:var(--green);text-transform:none;letter-spacing:0">Edit ${job ? "stop" : "room"}</a></div>
+      ${job && r.sub ? `<div style="margin:-4px 4px 8px;color:var(--muted);font-size:14px">${esc(r.sub)}</div>` : ""}
+      <div class="card" data-room="${r.id}"><ul class="items">${itemsHTML(r, job)}</ul></div>`).join("") || `<div class="empty">Nothing here yet.</div>`}
     <div class="stack" style="margin-top:20px">
-      <button class="btn btn-primary" data-go="#/w/${w.id}/finish">${ICON.doc} Looks good, create PDF</button>
+      <button class="btn btn-primary" data-go="#/w/${w.id}/finish">${ICON.share} Looks good, send it</button>
     </div>
   </main>`;
 }
@@ -745,31 +815,39 @@ function bindReview(w){
 }
 
 function viewFinish(w){
-  const n = countItems(w);
+  const n = countItems(w), job = isJob(w);
   const team = w.rooms.reduce((k, r) => k + r.items.filter(i => i.text.trim() && i.team).length, 0);
-  w.tone = w.tone || "warm";
-  return topbar("Finish", `#/w/${w.id}`) + `
+  const stops = w.rooms.filter(r => r.name !== BRING && r.items.some(i => i.text.trim())).length;
+  const who = job ? "worker" : "homeowner";
+  return topbar("Send checklist", `#/w/${w.id}`) + `
   <main>
-    <div class="stats">
+    <div class="stats">${job ? `
+      <div class="stat"><b>${stops}</b><span>STOPS</span></div>
+      <div class="stat"><b>${n}</b><span>STEPS</span></div>
+      <div class="stat"><b>${w.rooms.some(r => r.name === BRING) ? w.rooms.find(r => r.name === BRING).items.length : 0}</b><span>TO BRING</span></div>` : `
       <div class="stat"><b>${w.rooms.filter(r => r.items.some(i => i.text.trim())).length}</b><span>ROOMS</span></div>
       <div class="stat"><b>${n - team}</b><span>FOR OWNER</span></div>
-      <div class="stat"><b>${team}</b><span>${esc(db.settings.teamTag.toUpperCase())} TEAM</span></div>
+      <div class="stat"><b>${team}</b><span>${esc(db.settings.teamTag.toUpperCase())} TEAM</span></div>`}
     </div>
-    <div class="section-label"><span>Checklist PDF</span></div>
-    <div class="btn-row">
-      <button class="btn btn-primary" data-act="share-pdf">${ICON.share} Share PDF</button>
-      <button class="btn btn-ghost" data-act="preview-pdf">${ICON.doc} Preview</button>
+    <div class="section-label"><span>Message to ${who}</span></div>
+    <div class="card"><textarea class="msg" id="msg" style="min-height:120px">${esc(w.message || buildMessage(w))}</textarea>
+      <div class="link-chip"><b>+ Checklist link</b><span id="linkLen"></span></div></div>
+    <div class="card" style="margin-top:10px">
+      <div class="toggle-row"><div><div class="t">Also attach PDF</div><div class="d">Usually not needed. The link has a Save as PDF button.</div></div>
+        <label class="switch"><input type="checkbox" id="attachPdf" ${w.attachPdf ? "checked" : ""}><span></span></label></div>
     </div>
-    <div class="section-label"><span>Message to homeowner</span></div>
-    <div class="card"><textarea class="msg" id="msg" style="min-height:130px">${esc(w.message || buildMessage(w))}</textarea></div>
-    <div class="stack" style="margin-top:10px">
-      <button class="btn btn-gold" data-act="share-both">${ICON.share} Send PDF + message</button>
+    <div class="stack" style="margin-top:14px">
+      <button class="btn btn-primary" style="padding:18px" data-act="send-link">${ICON.share} Send to ${who}</button>
       <div class="btn-row">
+        <button class="btn btn-ghost" data-act="open-link">See what they get</button>
         <button class="btn btn-ghost" data-act="copy-msg">${ICON.copy} Copy</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-act="preview-pdf">${ICON.doc} Preview PDF</button>
         <button class="btn btn-ghost" data-act="reset-msg">Reset text</button>
       </div>
     </div>
-    <p class="hint">Edit the message freely. Your changes are saved with this walkthrough.</p>
+    <p class="hint">The ${who} taps the link to open a checklist they can tick off on their phone. Their checkmarks stay on their phone.</p>
   </main>`;
 }
 
@@ -806,7 +884,7 @@ function viewSettings(){
       <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
       <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
     </div>`).join("")}
-    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v2.2</div>
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v3.0</div>
   </main>`;
 }
 
@@ -814,19 +892,46 @@ function viewSettings(){
 function joinList(a){ return a.length < 2 ? a.join("") : a.length === 2 ? a.join(" and ") : a.slice(0,-1).join(", ") + ", and " + a[a.length-1]; }
 function buildMessage(w){
   const first = (w.owner || "").trim().split(/\s+/)[0];
+  if (isJob(w)) {
+    const when = w.stagingDate ? ` on ${fmtDate(w.stagingDate, true)}` : "";
+    return `Hi ${first || "there"}, here's your checklist for the job${when}. Tap the link to check things off as you go. Call me if anything doesn't match!`;
+  }
   const hasTeam = w.rooms.some(r => r.items.some(i => i.text.trim() && i.team));
-  let m = `Hi ${first || "there"}, attached is the staging prep checklist, organized room by room.`;
+  let m = `Hi ${first || "there"}, here is the staging prep checklist, organized room by room. Tap the link to check things off as you go.`;
   if (hasTeam) m += ` Our team will handle the items marked ${db.settings.teamTag}.`;
   return m + " Please reach out with any questions along the way!";
 }
 // Messages saved by older versions get the new wording
-db.walks.forEach(w => { if (w.message && /Thank you for walking through|here's the staging prep checklist for/.test(w.message)) w.message = ""; });
+db.walks.forEach(w => { if (w.message && /Thank you for walking through|here's the staging prep checklist for|attached is the staging prep checklist, organized room by room\. (Our team will handle the items marked \S+\. )?Please reach out with any questions along the way!$/.test(w.message)) w.message = ""; });
 
 /* ---------- PDF ---------- */
 const C = { green:[2,68,67], gold:[176,141,87], ink:[34,38,37], muted:[120,124,122], line:[226,222,212], soft:[228,238,237], box:[176,170,158] };
-function buildPDF(w){
+/* A checklist "model" is everything needed to draw the PDF or the shared
+   checklist page. It travels inside the share link, so keep it compact. */
+function contactLine(){
+  const st = db.settings; if (!st.showContact) return "";
+  return st.contacts.filter(c => c.name && (c.phone || c.email)).map(c => [c.name, fmtPhone(c.phone), c.email].filter(Boolean).join("  ")).join("      ");
+}
+function modelFromWalk(w){
+  const st = db.settings, job = w.kind === "job";
+  const secs = w.rooms.map(r => ({ n: r.name || (job ? "Stop" : "Unnamed room"), a: r.sub || "", i: r.items.filter(i => i.text.trim()).map(i => [i.text.trim(), job ? 0 : (i.team ? 1 : 0)]) }))
+    .filter(x => x.i.length);
+  const all = secs.flatMap(x => x.i), teamN = all.filter(i => i[1]).length, ownerN = all.length - teamN;
+  return {
+    v: 1, k: job ? "j" : "h",
+    t: job ? "Crew Job Checklist" : "Staging Prep Checklist",
+    a: (w.address || (job ? "Job" : "Property")).trim(),
+    u: job ? [w.owner ? `For ${w.owner}` : "", w.stagingDate ? fmtDate(w.stagingDate, true) : ""].filter(Boolean).join("  ·  ")
+           : [w.owner ? `Prepared for ${w.owner}` : "", `Walkthrough ${fmtDate(w.date)}`].filter(Boolean).join("  ·  "),
+    m: job ? (k => `${all.length} step${all.length===1?"":"s"} across ${k} stop${k===1?"":"s"}`)(secs.filter(x => x.n !== BRING).length)
+           : `${ownerN} task${ownerN===1?"":"s"} for you` + (w.stagingDate ? `, to finish by ${fmtDate(w.stagingDate, true)}` : ""),
+    g: st.teamTag, tn: st.teamName, b: st.brokerage, c: contactLine(), s: secs,
+  };
+}
+function buildPDF(w){ return buildPDFModel(modelFromWalk(w)); }
+function buildPDFModel(mdl){
   const { jsPDF } = window.jspdf;
-  const s = db.settings;
+  const s = { teamTag: mdl.g || "B&J", teamName: mdl.tn || "", brokerage: mdl.b || "", showContact: !!mdl.c };
   const doc = new jsPDF({ unit:"pt", format:"letter" });
   const W = 612, H = 792, M = 50, R = W - M, CW = R - M, FOOT = s.showContact ? 74 : 54;
   const set = (font, style, size, color) => { doc.setFont(font, style); doc.setFontSize(size); doc.setTextColor(...color); };
@@ -836,20 +941,20 @@ function buildPDF(w){
   if (logoData) {
     try{ const p = doc.getImageProperties(logoData); const h = 42, wd = Math.min(150, h * p.width / p.height); doc.addImage(logoData, M, y - 4, wd, wd * p.height / p.width); }catch(e){}
   }
-  set("times","normal",22,C.green); doc.text("Staging Prep Checklist", R, y + 14, { align:"right" });
-  set("helvetica","bold",11,C.gold); doc.text((w.address || "Property").toUpperCase(), R, y + 32, { align:"right", charSpace:0.8 });
-  const sub = [w.owner ? `Prepared for ${w.owner}` : "", `Walkthrough ${fmtDate(w.date)}`].filter(Boolean).join("  ·  ");
+  set("times","normal",22,C.green); doc.text(mdl.t, R, y + 14, { align:"right" });
+  set("helvetica","bold",11,C.gold); doc.text(mdl.a.toUpperCase(), R, y + 32, { align:"right", charSpace:0.8 });
+  const sub = mdl.u;
   set("helvetica","normal",9,C.muted); doc.text(sub, R, y + 46, { align:"right" });
   y += 66;
   doc.setDrawColor(...C.green); doc.setLineWidth(1.2); doc.line(M, y, R, y);
 
   // Summary band
-  const all = w.rooms.flatMap(r => r.items.filter(i => i.text.trim()));
-  const teamN = all.filter(i => i.team).length, ownerN = all.length - teamN;
+  const all = mdl.s.flatMap(x => x.i);
+  const teamN = all.filter(i => i[1]).length;
   y += 12;
   doc.setFillColor(247,245,240); doc.rect(M, y, CW, 34, "F");
   set("helvetica","bold",10,C.ink);
-  const sumL = `${ownerN} task${ownerN===1?"":"s"} for you` + (w.stagingDate ? `, to finish by ${fmtDate(w.stagingDate, true)}` : "");
+  const sumL = mdl.m;
   doc.text(sumL, M + 12, y + 21);
   if (teamN) {
     const label = s.teamTag.toUpperCase();
@@ -867,19 +972,19 @@ function buildPDF(w){
 
   // Rooms: pick the layout that fits best, measuring real rendered heights
   const maxY = H - FOOT - 10, startY = y, GUT = 24;
-  const rooms = w.rooms.filter(r => r.items.some(i => i.text.trim()));
+  const rooms = mdl.s.map(x => ({ name: x.n, sub: x.a, items: x.i.map(i => ({ text: i[0], team: !!i[1] })) }));
   const LAYOUTS = [
     { name:"roomy", cols:1, fs:10,  lh:13,   pad:7.5, head:23, gap:11, hfs:9.5, box:10 },
     { name:"tight", cols:1, fs:9.5, lh:12,   pad:5,   head:20, gap:8,  hfs:9,   box:9 },
     { name:"two",   cols:2, fs:9,   lh:11.2, pad:5,   head:20, gap:9,  hfs:8.5, box:8.5 },
     { name:"compact", cols:2, fs:8.5, lh:10.4, pad:4, head:18.5, gap:7, hfs:8,   box:8 },
   ];
-  const tagW = (() => { set("helvetica","bold",6.8,C.ink); return doc.getTextWidth(s.teamTag.toUpperCase()) + 12; })();
+  const tagW = mdl.k === "j" ? 0 : (() => { set("helvetica","bold",6.8,C.ink); return doc.getTextWidth(s.teamTag.toUpperCase()) + 12; })();
   function blocks(L){
     const colW = (CW - GUT * (L.cols - 1)) / L.cols, textW = colW - 22 - tagW - 6;
     set("helvetica","normal",L.fs,C.ink);
     return rooms.map(r => {
-      const items = r.items.filter(i => i.text.trim()).sort((a,b) => (a.team?1:0) - (b.team?1:0)); // owner tasks first
+      const items = mdl.k === "j" ? r.items : [...r.items].sort((a,b) => (a.team?1:0) - (b.team?1:0)); // owner tasks first
       const rows = items.map(i => { const lines = doc.splitTextToSize(i.text.trim(), textW); return { i, lines, h: lines.length * L.lh + L.pad }; });
       return { r, rows, h: L.head - 4 + rows.reduce((k, rw) => k + rw.h, 0) };
     });
@@ -893,13 +998,15 @@ function buildPDF(w){
     // On the last page, an optional cap keeps the columns balanced
     const limit = () => (cap && page === capPage) ? Math.min(maxY, top + cap) : maxY;
     const freshH = () => maxY - (col < L.cols - 1 ? top : 56);
-    const head = (name, n, cont) => {
+    const head = (name, n, cont, sub) => {
       const x = x0();
       if (draw) {
         set("helvetica","bold",cont ? L.hfs - 1 : L.hfs, cont ? C.muted : C.green);
         doc.text((name || "Unnamed room").toUpperCase() + (cont ? " (CONTINUED)" : ""), x, y, { charSpace: cont ? 1.1 : 1.5 });
         if (!cont) {
-          set("helvetica","normal",L.hfs - 1,C.muted); doc.text(`${n} task${n===1?"":"s"}`, x + colW, y, { align:"right" });
+          set("helvetica","normal",L.hfs - 1,C.muted);
+          const right = sub || `${n} task${n===1?"":"s"}`;
+          doc.text(doc.splitTextToSize(right, colW * 0.55)[0], x + colW, y, { align:"right" });
           doc.setDrawColor(...C.gold); doc.setLineWidth(0.6); doc.line(x, y + 5, x + colW, y + 5);
         }
       }
@@ -909,7 +1016,7 @@ function buildPDF(w){
       // Keep a room together: move it to a fresh column/page if it fits there but not here
       if (y > top && y + b.h > limit() && b.h <= freshH()) next();
       if (y + L.head + (b.rows[0] ? b.rows[0].h : 0) > maxY) next();
-      head(b.r.name, b.rows.length, false);
+      head(b.r.name, b.rows.length, false, b.r.sub);
       b.rows.forEach((rw, idx) => {
         if (y + rw.h - L.pad > maxY) { next(); head(b.r.name, 0, true); }
         if (draw) {
@@ -955,14 +1062,13 @@ function buildPDF(w){
     set("helvetica","normal",8.5,C.muted); doc.text(`  |  ${s.brokerage}`, M + tw, fy + 16);
     doc.text(`Page ${p} of ${pages}`, R, fy + 16, { align:"right" });
     if (s.showContact) {
-      const line = s.contacts.filter(c => c.name && (c.phone || c.email))
-        .map(c => [c.name, fmtPhone(c.phone), c.email].filter(Boolean).join("  ")).join("      ");
+      const line = mdl.c;
       if (line) { set("helvetica","normal",8,C.muted); doc.text(doc.splitTextToSize(line, CW), M, fy + 31); }
     }
   }
   return doc;
 }
-function pdfName(w){ return `Staging Checklist - ${(w.address || "Property").replace(/[\\/:*?"<>|]/g,"")}.pdf`; }
+function pdfName(w){ return `${w.kind === "job" ? "Job Checklist" : "Staging Checklist"} - ${(w.address || "Property").replace(/[\\/:*?"<>|]/g,"")}.pdf`; }
 function pdfFile(w){ return new File([buildPDF(w).output("blob")], pdfName(w), { type:"application/pdf" }); }
 function download(file){
   const url = URL.createObjectURL(file), a = document.createElement("a");
@@ -983,6 +1089,121 @@ async function sharePDF(w, withText){
   }
 }
 
+/* ---------- Share link ----------
+   The whole checklist rides inside the link (after the #), compressed.
+   Nothing is uploaded or stored on a server, and the # part never reaches one. */
+const b64u = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); };
+const unb64u = str => { const s = atob(str.replace(/-/g,"+").replace(/_/g,"/")); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+async function pipeBytes(bytes, stream){ return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function encodeModel(mdl){
+  const raw = new TextEncoder().encode(JSON.stringify(mdl));
+  if (window.CompressionStream) { try { return "z" + b64u(await pipeBytes(raw, new CompressionStream("deflate-raw"))); } catch(e){} }
+  return "u" + b64u(raw);
+}
+async function decodeModel(str){
+  const kind = str[0], bytes = unb64u(str.slice(1));
+  const raw = kind === "z" ? await pipeBytes(bytes, new DecompressionStream("deflate-raw")) : bytes;
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+const appBase = () => location.origin + location.pathname;
+// The link is built ahead of time on the Send screen, because iPhones only allow
+// sharing and copying right after a tap, with no waiting in between.
+let linkCache = { key: "", link: "" };
+async function checklistLink(w){
+  const mdl = JSON.stringify(modelFromWalk(w));
+  if (linkCache.key !== mdl) linkCache = { key: mdl, link: appBase() + "#/c/" + await encodeModel(JSON.parse(mdl)) };
+  return linkCache.link;
+}
+const cachedLink = w => linkCache.key === JSON.stringify(modelFromWalk(w)) ? linkCache.link : null;
+function messageText(w, link){ return (document.getElementById("msg")?.value || w.message || buildMessage(w)).trim() + "\n\n" + link; }
+async function fullMessage(w){ return messageText(w, cachedLink(w) || await checklistLink(w)); }
+async function sendLink(w){
+  const text = await fullMessage(w);
+  const data = { text };
+  if (w.attachPdf) data.files = [pdfFile(w)];
+  if (navigator.share && (!data.files || (navigator.canShare && navigator.canShare(data)))) {
+    try { await navigator.share(data); } catch(e){ if (e.name !== "AbortError") toast("Sharing didn't work. Tap Copy and paste it into a text instead."); }
+  } else {
+    if (data.files) download(data.files[0]);
+    try { await navigator.clipboard.writeText(text); toast("Message and link copied. Paste it into a text."); } catch(e){ toast("Couldn't copy. Try See what they get, then share that page."); }
+  }
+}
+
+/* ---------- Checklist page (what the recipient sees) ---------- */
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function hashStr(t){ let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return h.toString(36); }
+const mapsUrl = a => (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? "https://maps.apple.com/?q=" : "https://www.google.com/maps/search/?api=1&query=") + encodeURIComponent(a);
+async function renderChecklist(data){
+  const app = document.getElementById("app");
+  document.body.classList.add("ck");
+  let mdl;
+  try { mdl = await decodeModel(data); if (!mdl || !Array.isArray(mdl.s)) throw 0; }
+  catch(e){
+    app.innerHTML = `<main style="padding-top:60px"><div class="empty">This checklist link didn't open correctly. It may have been cut off when it was copied.<br><br>Ask the sender to send it again.</div></main>`;
+    return;
+  }
+  const key = "stageready:chk:" + hashStr(data);
+  let done; try { done = new Set(JSON.parse(localStorage.getItem(key)) || []); } catch(e){ done = new Set(); }
+  const job = mdl.k === "j", tag = mdl.g || "B&J";
+  document.title = `${job ? "Job" : "Checklist"}: ${mdl.a}`;
+  const ids = []; mdl.s.forEach((sec, si) => sec.i.forEach((it, ii) => ids.push(si + "." + ii)));
+  // Homeowner lists: owner tasks first in each room, team tasks after (same as the PDF)
+  const order = sec => sec.i.map((it, ii) => [it, ii]).sort((a, b) => job ? 0 : (a[0][1] ? 1 : 0) - (b[0][1] ? 1 : 0));
+  app.innerHTML = `
+    <div class="ck-head">
+      <img src="logo.png" alt="${esc(mdl.b || "")}">
+      <div class="kind">${job ? "Job checklist" : "Staging prep checklist"}</div>
+      <h1>${esc(mdl.a)}</h1>
+      ${mdl.u ? `<div class="sub">${esc(mdl.u)}</div>` : ""}
+    </div>
+    <div class="ck-progress"><div class="lbl"><b id="ckCount"></b><span id="ckLeft"></span></div><div class="bar"><i id="ckBar"></i></div></div>
+    <main style="padding-top:4px">
+      <div class="ck-howto">Tap each ${job ? "step" : "item"} when it's done. Your checkmarks are saved on this phone, so you can close this and come back to it.${!job && mdl.s.some(x => x.i.some(i => i[1])) ? ` Items marked <span class="ck-team">${esc(tag)}</span> are handled by our team.` : ""}</div>
+      ${mdl.s.map((sec, si) => `<section class="ck-sec">
+        <h2>${job && sec.n !== BRING ? `<b>${mdl.s.slice(0, si + 1).filter(x => x.n !== BRING).length}. ${esc(sec.n)}</b>` : `<b>${esc(sec.n)}</b>`}<span>${sec.i.length}</span></h2>
+        ${sec.a ? `<a class="ck-addr" href="${esc(mapsUrl(sec.a))}" target="_blank" rel="noopener">${esc(sec.a)} &rsaquo;</a>` : ""}
+        <div class="card">${order(sec).map(([it, ii]) => `<button class="ck-row ${it[1] ? "team" : ""} ${done.has(si + "." + ii) ? "done" : ""}" data-ck="${si}.${ii}" aria-pressed="${done.has(si + "." + ii)}">
+          <span class="ck-box">${CHECK}</span><span class="ck-t">${esc(it[0])}${it[1] ? ` <span class="ck-team">${esc(tag)}</span>` : ""}</span></button>`).join("")}</div>
+      </section>`).join("")}
+      <div class="ck-done" id="ckDone" style="display:none">All done. Thank you!</div>
+      <div class="stack" style="margin-top:22px">
+        <button class="btn btn-ghost" id="ckPdf">${ICON.doc} Save as PDF or print</button>
+      </div>
+      ${mdl.c ? `<p class="hint" style="margin-top:18px">${esc(mdl.c)}</p>` : ""}
+      <div class="footer-note">${esc(mdl.tn || "")}${mdl.b ? " · " + esc(mdl.b) : ""}</div>
+      <button class="danger-link" id="ckReset" style="font-size:14px;color:var(--muted)">Uncheck everything</button>
+    </main>`;
+  const total = ids.length;
+  const update = () => {
+    const k = ids.filter(id => done.has(id)).length;
+    document.getElementById("ckCount").textContent = `${k} of ${total} done`;
+    document.getElementById("ckLeft").textContent = k === total ? "Finished" : `${total - k} to go`;
+    document.getElementById("ckBar").style.width = (total ? 100 * k / total : 0) + "%";
+    document.getElementById("ckDone").style.display = total && k === total ? "" : "none";
+    try { localStorage.setItem(key, JSON.stringify([...done])); } catch(e){}
+  };
+  app.querySelectorAll("[data-ck]").forEach(b => b.onclick = () => {
+    const id = b.dataset.ck; if (done.has(id)) done.delete(id); else done.add(id);
+    b.classList.toggle("done", done.has(id)); b.setAttribute("aria-pressed", done.has(id));
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch(e){}
+    update();
+  });
+  document.getElementById("ckPdf").onclick = () => {
+    if (!logoData) loadLogo();
+    const doc = buildPDFModel(mdl), name = `${job ? "Job Checklist" : "Staging Checklist"} - ${mdl.a.replace(/[\\/:*?"<>|]/g,"")}.pdf`;
+    const file = new File([doc.output("blob")], name, { type: "application/pdf" });
+    const url = URL.createObjectURL(file), win = window.open(url, "_blank");
+    if (!win) download(file);
+  };
+  const rs = document.getElementById("ckReset");
+  rs.onclick = () => {
+    if (!rs.dataset.armed) { rs.dataset.armed = "1"; rs.textContent = "Tap again to uncheck everything"; setTimeout(() => { if (rs.isConnected) { delete rs.dataset.armed; rs.textContent = "Uncheck everything"; } }, 4000); return; }
+    done.clear(); app.querySelectorAll(".ck-row").forEach(b => b.classList.remove("done")); update();
+    delete rs.dataset.armed; rs.textContent = "Uncheck everything";
+  };
+  update();
+}
+
 /* ---------- Event binding ---------- */
 function touch(w){ w.updated = Date.now(); save(); }
 function bind(){
@@ -994,7 +1215,7 @@ function bind(){
   app.querySelectorAll("[data-act]").forEach(b => b.onclick = () => actions[b.dataset.act]?.(w, b));
 
   app.querySelectorAll("[data-walk]").forEach(inp => inp.oninput = () => {
-    w[inp.dataset.walk] = inp.value; if (inp.dataset.walk === "address") app.querySelector(".top h1").textContent = inp.value || "New walkthrough";
+    w[inp.dataset.walk] = inp.value; if (inp.dataset.walk === "address") app.querySelector(".top h1").textContent = inp.value || (isJob(w) ? "New crew job" : "New walkthrough");
     touch(w);
   });
 
@@ -1031,10 +1252,10 @@ function bindRoom(w, r){
   const live = document.getElementById("live");
 
   function drawItems(){
-    list.innerHTML = itemsHTML(r);
+    list.innerHTML = itemsHTML(r, isJob(w));
     list.parentElement.style.display = r.items.length ? "" : "none";
     const n = r.items.length; countEl.textContent = n ? `${n}` : "";
-    hint.innerHTML = n ? `Tap a task to edit it. Tap Owner or ${esc(db.settings.teamTag)} to set who handles it.` :
+    hint.innerHTML = isJob(w) ? (n ? "Tap a step to edit it." : `Tap the <b>green mic</b> and say one step, like "Load the gray sofa." Tap again when you're done.`) : n ? `Tap a task to edit it. Tap Owner or ${esc(db.settings.teamTag)} to set who handles it.` :
       `Tap the <b>green mic</b> and say one task, like "Clear everything off the counters." Tap again when you're done.<br>End with <b>"our team will do it"</b> to tag it ${esc(db.settings.teamTag)}.`;
     list.querySelectorAll("textarea").forEach(t => {
       autoGrow(t);
@@ -1051,15 +1272,16 @@ function bindRoom(w, r){
   drawItems();
 
   function addItem(text){
-    const tagged = detectTeam(text);
+    const tagged = isJob(w) ? { text, team: false } : detectTeam(text);
     text = cleanSpoken(tagged.text); if (!text) return;
-    const team = tagged.team || teamDefault;
+    const team = tagged.team || (!isJob(w) && teamDefault);
     r.items.push({ id: uid(), text, team }); touch(w); drawItems();
     return team;
     list.lastElementChild?.scrollIntoView({ behavior:"smooth", block:"center" });
   }
 
   nameInp.oninput = () => { r.name = nameInp.value; touch(w); };
+  const subInp = document.getElementById("roomSub"); if (subInp) subInp.oninput = () => { r.sub = subInp.value; touch(w); };
   nameInp.onchange = () => { if (r.name && document.querySelector(".chips")) render(); };
   document.querySelectorAll("[data-preset]").forEach(c => c.onclick = () => { r.name = c.dataset.preset; touch(w); render(); });
   document.getElementById("roomMic").onclick = e => startDictation("room", {
@@ -1089,6 +1311,8 @@ function bindRoom(w, r){
 function bindFinish(w){
   const msg = document.getElementById("msg");
   msg.oninput = () => { w.message = msg.value; touch(w); };
+  const ap = document.getElementById("attachPdf"); ap.onchange = () => { w.attachPdf = ap.checked; touch(w); };
+  checklistLink(w).then(l => { const el = document.getElementById("linkLen"); if (el) el.textContent = l.replace(/^https?:\/\//, ""); });
 
 }
 
@@ -1098,16 +1322,21 @@ const actions = {
     db.walks.push(w); save(); go(`#/w/${w.id}`);
     setTimeout(() => document.querySelector('[data-walk="address"]')?.focus(), 80);
   },
+  "new-job": () => {
+    const w = { id: uid(), kind:"job", address:"", owner:"", stagingDate:"", date: todayISO(), rooms: [], updated: Date.now() };
+    db.walks.push(w); save(); go(`#/w/${w.id}`);
+    setTimeout(() => document.querySelector('[data-walk="address"]')?.focus(), 80);
+  },
   "test-ai": (w, b) => testAI(b),
   "sort": (w, b) => sortWalk(w, b),
   "sort-basic": (w, b) => sortWalk(w, b, "basic"),
-  "add-room": w => { const r = { id: uid(), name:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`); },
+  "add-room": w => { const r = { id: uid(), name:"", sub:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`); },
   "del-room": (w, b) => {
     const rid = location.hash.split("/")[4];
     const idx = w.rooms.findIndex(r => r.id === rid); if (idx < 0) return;
     if (!b.dataset.armed && w.rooms[idx].items.length) {
       b.dataset.armed = "1"; b.textContent = `Tap again to delete ${w.rooms[idx].items.length} task${w.rooms[idx].items.length===1?"":"s"}`;
-      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Delete this room"; } }, 4000); return;
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = isJob(w) ? "Delete this stop" : "Delete this room"; } }, 4000); return;
     }
     const [gone] = w.rooms.splice(idx, 1); touch(w); go(`#/w/${w.id}`);
     setTimeout(() => toast(`Deleted ${gone.name || "room"}.`, "Undo", () => { w.rooms.splice(idx, 0, gone); touch(w); render(); }), 100);
@@ -1121,17 +1350,17 @@ const actions = {
   "del-walk": (w, b) => {
     if (b.dataset.armed) { db.walks = db.walks.filter(x => x !== w); save(); go("#/"); return; }
     b.dataset.armed = "1"; b.textContent = "Tap again to delete for good";
-    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Delete walkthrough"; } }, 4000);
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = isJob(w) ? "Delete job" : "Delete walkthrough"; } }, 4000);
   },
-  "share-pdf": w => sharePDF(w, false),
-  "share-both": w => sharePDF(w, true),
+  "send-link": w => sendLink(w),
+  "open-link": async w => { const l = await checklistLink(w); const win = window.open(l, "_blank"); if (!win) location.href = l; },
   "preview-pdf": w => {
     const url = URL.createObjectURL(pdfFile(w));
     const win = window.open(url, "_blank");
     if (!win) location.href = url;
   },
-  "copy-msg": async () => {
-    try { await navigator.clipboard.writeText(document.getElementById("msg").value); toast("Message copied."); }
+  "copy-msg": async w => {
+    try { await navigator.clipboard.writeText(await fullMessage(w)); toast("Message and link copied."); }
     catch(e){ toast("Couldn't copy. Select the text and copy it manually."); }
   },
   "reset-msg": w => { w.message = ""; touch(w); document.getElementById("msg").value = buildMessage(w); toast("Message reset."); },

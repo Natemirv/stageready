@@ -15,8 +15,9 @@ I work with two real estate agents. Before a listing gets staged, they walk the 
 - **Review and edit** every room and task before making the PDF
 - **Owner vs. team tags.** End a task with "our team will do it" and it's tagged for the agents' team automatically, or tap to switch
 - **Branded PDF** with the brokerage logo, organized by room, owner tasks first
-- **Homeowner message** generated from the walkthrough (warm or brief), ready to send with the PDF from the iPhone share sheet
-- **Private by design.** Everything is saved on the phone. No accounts, no server, nothing uploaded
+- **Shareable checklist link.** The homeowner gets a short text with a link that opens a clean, branded checklist they can tick off on their phone. The whole list is compressed into the link itself, so nothing is stored on a server. The page has a Save as PDF button, and the PDF can also be attached
+- **Crew jobs.** Dictate instructions for the crew (storage pickups, moves between houses) and AI turns them into an ordered checklist by stop, with addresses, a "bring with you" list, and where each piece goes
+- **Private by design.** Everything is saved on the phone. No accounts, no database, nothing uploaded except the recording sent for AI sorting
 - **Works offline** after the first visit, so a basement with no signal is fine
 - Add to Home Screen on iPhone and it runs like an app
 
