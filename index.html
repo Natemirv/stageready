@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="StageReady">
-<title>StageReady</title>
+<meta name="apple-mobile-web-app-title" content="ListPrep">
+<title>ListPrep</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -218,7 +218,7 @@ main{max-width:640px;margin:0 auto;padding:16px 16px calc(140px + var(--safe-b))
 <script>
 "use strict";
 /* ============================================================
-   StageReady: pre-staging walkthrough to branded PDF
+   ListPrep: pre-staging walkthrough to branded PDF
    Data lives only in this browser (localStorage).
    ============================================================ */
 
@@ -437,12 +437,12 @@ function viewHome(){
   const s = db.settings;
   const all = [...db.walks].sort((a,b) => (b.updated||0) - (a.updated||0));
   const walks = all.filter(w => !isJob(w)), jobs = all.filter(isJob);
-  return topbar("StageReady", null, `<button class="icon-btn" data-go="#/settings" aria-label="Settings">${ICON.gear}</button>`) + `
+  return topbar("ListPrep", null, `<button class="icon-btn" data-go="#/settings" aria-label="Settings">${ICON.gear}</button>`) + `
   <main>
     ${OLD_HOST ? `<div class="card pending" style="padding:16px;margin-bottom:16px">
-      <div style="font-weight:700">StageReady has a new address</div>
+      <div style="font-weight:700">StageReady is now ListPrep, at a new address</div>
       <div style="font-size:14px;color:var(--muted);margin:4px 0 12px">Tap below to open it with your walkthroughs and settings. Then add it to your Home Screen and enter the passcode in Settings once.</div>
-      <button class="btn btn-primary" data-act="move-host">Open the new StageReady</button></div>` : ""}
+      <button class="btn btn-primary" data-act="move-host">Open ListPrep</button></div>` : ""}
     <div class="hero">
       <img src="${esc(logoSrc())}" alt="${esc(s.brokerage)}">
       <div class="team">${esc(s.teamName)}</div>
@@ -874,7 +874,7 @@ function viewSettings(){
     </div>
     <div class="section-label"><span>AI sorting</span></div>
     <div class="card">
-      <div class="field"><label>Sorting service URL</label><input data-set="aiUrl" value="${esc(s.aiUrl)}" placeholder="https://stageready-ai.yourname.workers.dev" autocapitalize="off" autocorrect="off" inputmode="url"></div>
+      <div class="field"><label>Sorting service URL</label><input data-set="aiUrl" value="${esc(s.aiUrl)}" placeholder="https://your-worker.workers.dev" autocapitalize="off" autocorrect="off" inputmode="url"></div>
       <div class="field"><label>Passcode</label><input data-set="aiPass" type="password" value="${esc(s.aiPass)}" placeholder="Ask Nate" autocapitalize="off" autocorrect="off"></div>
     </div>
     <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="test-ai">Test connection</button></div>
@@ -889,7 +889,7 @@ function viewSettings(){
       <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
       <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
     </div>`).join("")}
-    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v3.0</div>
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>ListPrep v3.1</div>
   </main>`;
 }
 
@@ -1098,7 +1098,7 @@ async function sharePDF(w, withText){
    The app moved from GitHub Pages to Cloudflare Pages. Phone storage belongs to
    one address, so this carries walkthroughs and settings across in the link
    (everything except the passcode). */
-const NEW_HOST = "https://stageready.pages.dev/";
+const NEW_HOST = "https://listprep.pages.dev/";
 const OLD_HOST = location.hostname === "natemirv.github.io";
 async function moveHost(){
   const settings = Object.assign({}, db.settings, { aiPass: "" });

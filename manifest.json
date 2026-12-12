@@ -1,6 +1,6 @@
 {
-  "name": "StageReady",
-  "short_name": "StageReady",
+  "name": "ListPrep",
+  "short_name": "ListPrep",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f6f4ef",

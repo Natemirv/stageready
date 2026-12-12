@@ -1,4 +1,4 @@
-// StageReady AI sorter: a Cloudflare Worker that keeps the Anthropic API key
+// ListPrep AI sorter: a Cloudflare Worker that keeps the Anthropic API key
 // off the public page. The app sends the walkthrough transcript here; this
 // Worker asks Claude to sort it into rooms and tasks (or, for crew jobs, into
 // stops) and returns JSON.
@@ -10,7 +10,7 @@
 // Written as plain fetch() so it can be pasted straight into the dashboard editor
 // (no build step or npm packages needed).
 
-const ALLOWED_ORIGINS = ["https://stageready.pages.dev", "https://natemirv.github.io"];
+const ALLOWED_ORIGINS = ["https://listprep.pages.dev", "https://natemirv.github.io"];
 const MODEL = "claude-sonnet-5-5";   // best quality for the price; about 3 cents per walkthrough
 const MAX_TRANSCRIPT_CHARS = 20000;   // about a 30 to 40 minute walkthrough
 const MAX_REQUESTS_PER_HOUR = 30;     // per visitor IP, best effort

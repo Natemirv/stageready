@@ -1,12 +1,12 @@
-# StageReady
+# ListPrep
 
 A voice-first web app for real estate agents doing pre-staging walkthroughs.
 
-Walk into a room, name it, and dictate what the homeowner needs to do before staging. StageReady turns the walkthrough into a clean, branded PDF checklist and a ready-to-send message for the homeowner.
+Walk into a room, name it, and dictate what the homeowner needs to do before staging. ListPrep turns the walkthrough into a clean, branded PDF checklist and a ready-to-send message for the homeowner.
 
 ## Why I built it
 
-I work with two real estate agents. Before a listing gets staged, they walk the house and tell the homeowner what to move, pack, or clear out. I once turned one of those walkthroughs into a checklist by hand, and it took a while. StageReady does the same thing in the time it takes to walk the house.
+I work with two real estate agents. Before a listing gets staged, they walk the house and tell the homeowner what to move, pack, or clear out. I once turned one of those walkthroughs into a checklist by hand, and it took a while. ListPrep does the same thing in the time it takes to walk the house.
 
 ## Features
 
