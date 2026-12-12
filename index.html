@@ -158,6 +158,20 @@ main{max-width:640px;margin:0 auto;padding:16px 16px calc(140px + var(--safe-b))
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 .toast button{color:#9fd3cf;font-weight:700}
 .logo-prev{height:40px;max-width:160px;object-fit:contain}
+/* Recording */
+.rec-status{display:flex;align-items:center;gap:10px;padding:14px 16px;font-weight:600}
+.rec-dot{width:12px;height:12px;border-radius:50%;background:#c9c3b6;flex:none}
+.rec-dot.on{background:var(--danger);animation:pulse 1.2s infinite}
+.rec-time{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:500}
+.transcript{width:100%;min-height:46vh;border:0;outline:0;resize:none;padding:16px;font-size:17px;line-height:1.55;background:transparent;border-top:1px solid var(--line)}
+.transcript .interim{color:var(--muted)}
+.rec-tip{font-size:14px;color:var(--muted);background:var(--gold-soft);border-radius:12px;padding:12px 14px;margin-bottom:12px;line-height:1.45}
+.rec-dock{display:flex;align-items:center;gap:14px}
+.rec-dock .big-mic{width:76px;height:76px}
+.rec-dock .btn{flex:1}
+.pending{border-color:var(--gold);background:var(--gold-soft)}
+.spinner{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .footer-note{text-align:center;color:#a39e92;font-size:12px;margin-top:28px}
 </style>
 </head>
@@ -203,6 +217,8 @@ const defaultSettings = () => ({
     { name: "Jocelyn Burton", phone: "", email: "" },
   ],
   customLogo: null,
+  aiUrl: "",
+  aiPass: "",
 });
 
 let db = load();
@@ -276,36 +292,61 @@ function toast(msg, actionLabel, action){
 
 /* ---------- Speech recognition ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recTarget = null;
-function stopDictation(){ if (rec) { try{ rec.stop(); }catch(e){} } }
+/* One dictation session at a time. Each session cleans itself up even if
+   iOS never fires "end" (a known Safari quirk that left the mic stuck). */
+let session = null;
+function resetMicButtons(){
+  document.querySelectorAll(".listening").forEach(b => { b.classList.remove("listening"); if (b.dataset.idle) b.innerHTML = b.dataset.idle; });
+}
+function finishSession(sess, keepText){
+  if (!sess || sess.done) return;
+  sess.done = true;
+  clearTimeout(sess.watchdog); clearTimeout(sess.stopTimer);
+  try { sess.r.onresult = sess.r.onend = sess.r.onerror = null; sess.r.abort(); } catch(e){}
+  if (session === sess) session = null;
+  resetMicButtons();
+  sess.onDone(keepText ? sess.latest : "");
+}
+function stopDictation(keepText = true){
+  const sess = session; if (!sess) return;
+  if (!keepText) { finishSession(sess, false); return; }
+  try { sess.r.stop(); } catch(e){}
+  // If Safari doesn't report back quickly, finish on our own
+  sess.stopTimer = setTimeout(() => finishSession(sess, true), 1200);
+}
 function startDictation(target, { onText, onDone, button, onStart }){
-  if (rec) { const same = recTarget === target; stopDictation(); if (same) return; }
+  if (session) {
+    const same = session.target === target;
+    if (same) { stopDictation(true); return; }   // second tap = done
+    finishSession(session, true);
+  }
   if (!SR) { toast("Voice input isn't supported in this browser. Use the keyboard mic instead."); return; }
-  const r = new SR();
-  r.lang = "en-US"; r.continuous = true; r.interimResults = true;
-  let finalText = "", latest = "";
+  let r;
+  try { r = new SR(); } catch(e){ toast("Couldn't start voice input. Use the keyboard mic."); return; }
+  r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  const sess = { r, target, onDone, latest: "", done: false, heard: false };
   r.onresult = e => {
-    let interim = ""; finalText = "";
+    let finalText = "", interim = "";
     for (let i = 0; i < e.results.length; i++) {
       const t = e.results[i][0].transcript;
       if (e.results[i].isFinal) finalText += t + " "; else interim += t;
     }
-    latest = (finalText + interim).trim();
-    onText(latest);
+    const text = (finalText + interim).trim();
+    if (text) { sess.latest = text; sess.heard = true; }
+    onText(sess.latest);
   };
   r.onerror = e => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed")
       toast("Microphone is blocked. Allow it in Settings, or use the keyboard mic.");
     else if (e.error === "no-speech") toast("Didn't catch that. Tap the mic and try again.");
-    else if (e.error !== "aborted") toast("Voice input stopped (" + e.error + ").");
+    else if (e.error !== "aborted") toast("Voice input stopped (" + e.error + "). Try again.");
+    finishSession(sess, true);
   };
-  r.onend = () => {
-    rec = null; recTarget = null;
-    document.querySelectorAll(".listening").forEach(b => { b.classList.remove("listening"); if (b.dataset.idle) b.innerHTML = b.dataset.idle; });
-    onDone(latest);
-  };
-  try { r.start(); } catch(e){ toast("Couldn't start the microphone."); return; }
-  rec = r; recTarget = target;
+  r.onend = () => finishSession(sess, true);
+  try { r.start(); } catch(e){ toast("Couldn't start the microphone. Try again."); return; }
+  session = sess;
+  // If nothing at all comes back in 10 seconds, reset instead of hanging
+  sess.watchdog = setTimeout(() => { if (!sess.heard && !sess.done) { toast("Didn't hear anything. Tap the mic to try again."); finishSession(sess, false); } }, 10000);
   onStart?.();
   if (button) { button.dataset.idle = button.innerHTML; button.classList.add("listening"); button.innerHTML = ICON.stop; }
 }
@@ -325,7 +366,8 @@ window.addEventListener("hashchange", render);
 let teamDefault = false; // new dictated items default to homeowner
 
 function render(){
-  stopDictation();
+  stopDictation(false);
+  if (recorder && !location.hash.endsWith("/record")) recPause();
   const app = document.getElementById("app");
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
   let html;
@@ -334,10 +376,11 @@ function render(){
     const w = findWalk(parts[1]);
     if (parts[2] === "r" && w.rooms.find(r => r.id === parts[3])) html = viewRoom(w, w.rooms.find(r => r.id === parts[3]));
     else if (parts[2] === "finish") html = viewFinish(w);
+    else if (parts[2] === "record") html = viewRecord(w);
     else html = viewWalk(w);
   } else html = viewHome();
   app.innerHTML = html;
-  keepAwake(parts[2] === "r");
+  keepAwake(parts[2] === "r" || parts[2] === "record");
   window.scrollTo(0, 0);
   bind();
 }
@@ -381,21 +424,216 @@ function viewWalk(w){
       <div class="field"><label>Homeowner name (optional)</label><input data-walk="owner" value="${esc(w.owner)}" placeholder="e.g. Alex Morgan" autocomplete="off"></div>
       <div class="field"><label>Staging date (optional)</label><input type="date" data-walk="stagingDate" value="${esc(w.stagingDate)}"></div>
     </div>
+    ${(w.transcript || "").trim() ? `
+    <div class="card pending" style="margin-top:16px;padding:16px">
+      <div style="font-weight:600">Recording not sorted yet</div>
+      <div class="sub" style="color:var(--muted);font-size:14px;margin:2px 0 12px">${wordCount(w.transcript)} words saved</div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-go="#/w/${w.id}/record">Keep recording</button>
+        <button class="btn btn-primary" data-act="sort">Sort it</button>
+      </div>
+    </div>` : `
+    <button class="btn btn-primary" style="margin-top:16px;padding:18px" data-go="#/w/${w.id}/record">${ICON.mic} ${w.rooms.length ? "Record more" : "Start walkthrough"}</button>`}
     <div class="section-label"><span>Rooms</span><span>${n} task${n===1?"":"s"}</span></div>
+    ${w.rooms.length ? "" : `<div class="empty" style="padding:8px 16px 16px">Tap <b>Start walkthrough</b> and talk your way through the house. Rooms and tasks show up here.</div>`}
     ${w.rooms.map(r => {
       const c = r.items.filter(i => i.text.trim()).length;
       const t = r.items.filter(i => i.text.trim() && i.team).length;
       return `<button class="card list-card" data-go="#/w/${w.id}/r/${r.id}">
         <div class="meta"><div class="title">${esc(r.name || "Unnamed room")}</div>
-        <div class="sub">${c ? `${c - t} for owner${t ? ` · ${t} for ${esc(db.settings.teamTag)} team` : ""}` : "No tasks yet"}</div></div>
+        <div class="sub">${c ? `${c - t} for owner${t ? ` · ${t} for ${esc(db.settings.teamTag)} team` : ""}` : "No tasks yet"}</div>
+        ${c ? `<div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.items.filter(i => i.text.trim()).map(i => i.text).join(" · "))}</div>` : ""}</div>
         <span class="badge ${c?"":"zero"}">${c}</span><span class="chev">${ICON.chev}</span></button>`;
     }).join("")}
     <div class="stack">
-      <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add room</button>
+      <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add room by hand</button>
       <button class="btn btn-primary" data-go="#/w/${w.id}/finish" ${n ? "" : "disabled style='opacity:.45'"}>${ICON.doc} Finish &amp; create PDF</button>
     </div>
     <button class="danger-link" data-act="del-walk">Delete walkthrough</button>
   </main>`;
+}
+
+const wordCount = t => (String(t || "").trim().match(/\S+/g) || []).length;
+
+function viewRecord(w){
+  return topbar(w.address || "Walkthrough", `#/w/${w.id}`) + `
+  <main style="padding-bottom:calc(130px + var(--safe-b))">
+    <div class="rec-tip">Walk in and say the room name, then what needs to happen. Example: <i>"Kitchen. Clear everything off the counters. Take the magnets off the fridge. Living room. Move the piano, our team will do it."</i></div>
+    <div class="card">
+      <div class="rec-status"><span class="rec-dot" id="recDot"></span><span id="recLabel">Ready</span><span class="rec-time" id="recWords"></span></div>
+      <div class="transcript" id="recLive" style="display:none"></div>
+      <textarea class="transcript" id="recText" placeholder="Your words will appear here. You can also type, or use the keyboard mic.">${esc(w.transcript || "")}</textarea>
+    </div>
+  </main>
+  <div class="dock"><div class="dock-inner rec-dock">
+    <button class="big-mic" id="recBtn" aria-label="Start or pause recording">${ICON.mic}</button>
+    <button class="btn btn-primary" id="recDone">Done, sort it</button>
+  </div></div>`;
+}
+
+/* ---------- Continuous recorder ----------
+   One tap starts it. iOS Safari ends recognition on its own after pauses or a
+   while, so we restart it automatically and save the words as we go. */
+let recorder = null;
+function recUI(){
+  const R = recorder, dot = document.getElementById("recDot"); if (!dot) return;
+  const on = !!(R && R.on);
+  dot.classList.toggle("on", on);
+  document.getElementById("recLabel").textContent = on ? "Listening. Talk your way through the house." : (R && R.blocked ? "Paused. Tap the mic to resume." : ((recorder || (findWalkFromHash()||{}).transcript) ? "Paused" : "Tap the mic to start"));
+  const btn = document.getElementById("recBtn");
+  btn.classList.toggle("listening", on); btn.innerHTML = on ? ICON.stop : ICON.mic;
+  const live = document.getElementById("recLive"), ta = document.getElementById("recText");
+  live.style.display = on ? "" : "none"; ta.style.display = on ? "none" : "";
+  const w = R ? R.w : findWalkFromHash();
+  if (on) {
+    const committed = esc(w.transcript || "").replace(/\n/g, "<br>");
+    const cur = [...R.final, R.interim].filter(x => x && x.trim()).map(esc).join("<br>");
+    live.innerHTML = committed + (committed && cur ? "<br>" : "") + (cur ? `<span class="interim">${cur}</span>` : (committed ? "" : `<span class="interim">Listening…</span>`));
+    live.scrollTop = live.scrollHeight; window.scrollTo(0, document.body.scrollHeight);
+  } else ta.value = w ? (w.transcript || "") : "";
+  const wc = wordCount(w && w.transcript) + (on ? wordCount([...R.final, R.interim].join(" ")) : 0);
+  document.getElementById("recWords").textContent = wc ? `${wc} words` : "";
+}
+function findWalkFromHash(){ const m = location.hash.match(/^#\/w\/([^/]+)/); return m ? findWalk(m[1]) : null; }
+function recCommit(){
+  const R = recorder; if (!R) return;
+  const parts = [...R.final, R.interim].map(x => (x || "").trim()).filter(Boolean);
+  R.final = []; R.interim = "";
+  if (parts.length) { R.w.transcript = ((R.w.transcript || "").trim() ? R.w.transcript.trim() + "\n" : "") + parts.join("\n"); }
+  R.w.pending = ""; touch(R.w);
+}
+function recSession(){
+  const R = recorder; if (!R || !R.on) return;
+  let r;
+  try { r = new SR(); } catch(e){ R.on = false; R.blocked = true; recUI(); return; }
+  r.lang = "en-US"; r.continuous = true; r.interimResults = true;
+  R.r = r; R.final = []; R.interim = ""; R.started = false;
+  r.onstart = () => { R.started = true; R.fails = 0; };
+  r.onresult = e => {
+    if (R.r !== r) return;
+    const fin = []; let inter = "";
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) fin.push(t.trim()); else inter += t;
+    }
+    R.final = fin; R.interim = inter.trim();
+    R.w.pending = [...fin, R.interim].filter(Boolean).join("\n"); save();   // survives the app being closed
+    recUI();
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      R.on = false; R.blocked = true; toast("Microphone is blocked. Allow it in Settings, or use the keyboard mic.");
+    }
+  };
+  r.onend = () => {
+    if (R.r !== r) return;
+    R.r = null; recCommit();
+    if (R.on && recorder === R) {
+      R.fails = (R.fails || 0) + (R.started ? 0 : 1);
+      if (R.fails >= 3) { R.on = false; R.blocked = true; recUI(); return; }
+      setTimeout(recSession, 200);
+    } else recUI();
+  };
+  try { r.start(); } catch(e){ R.r = null; R.on = false; R.blocked = true; recUI(); return; }
+  // If iOS refuses to restart without a tap, show the Resume state instead of hanging
+  setTimeout(() => { if (R.r === r && !R.started && R.on) { try{ r.abort(); }catch(_){} R.r = null; recCommit(); R.on = false; R.blocked = true; recUI(); } }, 4000);
+}
+function recStart(w){
+  if (!SR) { toast("Voice input isn't supported here. Use the keyboard mic in the text box."); return; }
+  // Keep any text that was typed while paused
+  const ta = document.getElementById("recText"); if (ta) { w.transcript = ta.value; touch(w); }
+  recorder = { w, on: true, final: [], interim: "", fails: 0 };
+  recSession(); recUI();
+}
+function recPause(){
+  const R = recorder; if (!R) return;
+  R.on = false;
+  const r = R.r;
+  if (r) {
+    try { r.stop(); } catch(e){}
+    // Safari sometimes never reports "end"; commit what we have anyway
+    setTimeout(() => { if (R.r === r) { try{ r.abort(); }catch(_){} R.r = null; recCommit(); recUI(); } }, 1200);
+  } else recCommit();
+  recUI();
+}
+function recover(){ // words from a session that was cut off by closing the app
+  db.walks.forEach(w => { if ((w.pending || "").trim()) { w.transcript = ((w.transcript || "").trim() ? w.transcript.trim() + "\n" : "") + w.pending.trim(); w.pending = ""; } });
+  save();
+}
+recover();
+
+/* ---------- Sorting the transcript into rooms ---------- */
+const ROOM_MOD = "pink|red|blue|green|beige|white|gray|grey|yellow|brown|purple|orange|black|master|primary|guest|kids|kid's|childrens|children's|first|second|third|fourth|upstairs|downstairs|main|front|back|side|small|big|large|little|spare|half|full|sun|mud|play|game|tv|media|family|living|dining|middle|left|right|top|bottom|boys|girls|baby";
+const ROOM_HEAD = "rooms?|bedroom|bathroom|bath|kitchen|basement|attic|garage|office|study|den|foyer|entry|entryway|hallway|hall|closet|laundry|porch|patio|deck|backyard|yard|exterior|mudroom|playroom|nursery|loft|staircase|stairs|landing|powder room|sunroom";
+const ROOM_RE = new RegExp(`^(?:(?:okay|ok|so|now|next|and|alright|moving on to|going into|into|in|on to|onto|this is|the|then)\\s+)*((?:(?:${ROOM_MOD})\\s+){0,2}(?:${ROOM_HEAD}))\\b[\\s,.:;\\-]*`, "i");
+function ruleSort(text){
+  const rooms = []; let cur = null;
+  const room = name => { const n = titleCase(name); let r = rooms.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!r) { r = { name: n, tasks: [] }; rooms.push(r); } return r; };
+  String(text || "").split(/\n+/).forEach(line => {
+    line = line.trim(); if (!line) return;
+    const m = line.match(ROOM_RE);
+    if (m) { cur = room(m[1]); line = line.slice(m[0].length); }
+    line.split(/(?:[.!?;]+\s*|\s+(?:and then|and also|also|next|then)\s+)/i).forEach(part => {
+      const t = detectTeam(part); const txt = cleanSpoken(t.text);
+      if (txt && wordCount(txt) >= 2) (cur || (cur = room("General"))).tasks.push({ text: txt, team: t.team });
+    });
+  });
+  return rooms.filter(r => r.tasks.length);
+}
+function mergeRooms(w, rooms){
+  let added = 0;
+  rooms.forEach(rm => {
+    const name = String(rm.name || "General").trim() || "General";
+    let r = w.rooms.find(x => (x.name || "").trim().toLowerCase() === name.toLowerCase());
+    if (!r) { r = { id: uid(), name, items: [] }; w.rooms.push(r); }
+    (rm.tasks || []).forEach(t => { const text = cleanSpoken(t.text); if (text) { r.items.push({ id: uid(), text, team: !!t.team }); added++; } });
+  });
+  return added;
+}
+async function aiSort(text){
+  const s = db.settings;
+  if (!s.aiUrl || !s.aiPass) throw new Error("not set up");
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const res = await fetch(s.aiUrl, { method: "POST", signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", "X-App-Passcode": s.aiPass },
+      body: JSON.stringify({ transcript: text, teamName: s.teamName }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("error " + res.status));
+    return data.rooms || [];
+  } finally { clearTimeout(timer); }
+}
+let sorting = false;
+async function sortWalk(w, btn){
+  if (sorting) return;
+  recPause();
+  await new Promise(r => setTimeout(r, recorder && recorder.r ? 1300 : 50));
+  const ta = document.getElementById("recText"); if (ta && ta.style.display !== "none") { w.transcript = ta.value; }
+  const text = (w.transcript || "").trim();
+  if (!text) { toast("Nothing recorded yet."); return; }
+  sorting = true;
+  if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Sorting…`; }
+  let rooms, how = "ai";
+  try { rooms = await aiSort(text); }
+  catch(e) {
+    rooms = ruleSort(text); how = "basic";
+    toast(e.message === "not set up" ? "AI sorting isn't set up yet, so I used basic sorting. Check the rooms." :
+      (navigator.onLine === false ? "No signal, so I used basic sorting. Check the rooms." : "AI sorting failed (" + e.message + "), so I used basic sorting. Check the rooms."));
+  }
+  sorting = false;
+  const added = mergeRooms(w, rooms);
+  w.transcripts = (w.transcripts || []).concat([text]); // keep the original words, just in case
+  w.transcript = ""; recorder = null; touch(w);
+  if (how === "ai") toast(`Sorted ${added} task${added===1?"":"s"} into ${rooms.length} room${rooms.length===1?"":"s"}. Tap a room to edit.`);
+  if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render();
+}
+
+function bindRecord(w){
+  const ta = document.getElementById("recText");
+  ta.oninput = () => { w.transcript = ta.value; touch(w); };
+  document.getElementById("recBtn").onclick = () => { if (recorder && recorder.on) recPause(); else recStart(w); };
+  document.getElementById("recDone").onclick = e => sortWalk(w, e.currentTarget);
+  if (recorder && recorder.w === w) recUI(); else { recorder = null; recUI(); }
 }
 
 function viewRoom(w, r){
@@ -487,6 +725,12 @@ function viewSettings(){
         ${s.customLogo ? `<button class="btn btn-ghost" style="padding:10px;font-size:15px" data-act="reset-logo">Use default</button>` : ""}
       </div>
     </div>
+    <div class="section-label"><span>AI sorting</span></div>
+    <div class="card">
+      <div class="field"><label>Sorting service URL</label><input data-set="aiUrl" value="${esc(s.aiUrl)}" placeholder="https://stageready-ai.yourname.workers.dev" autocapitalize="off" autocorrect="off" inputmode="url"></div>
+      <div class="field"><label>Passcode</label><input data-set="aiPass" type="password" value="${esc(s.aiPass)}" placeholder="Ask Nate" autocapitalize="off" autocorrect="off"></div>
+    </div>
+    <p class="hint" style="text-align:left">Without these, recordings are sorted with basic rules on the phone, which is less accurate.</p>
     <div class="section-label"><span>Contact info</span></div>
     <div class="card">
       <div class="toggle-row"><div><div class="t">Show on PDF</div><div class="d">Adds names, phones and emails to the footer</div></div>
@@ -497,7 +741,7 @@ function viewSettings(){
       <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
       <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
     </div>`).join("")}
-    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v1.1</div>
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v2.0</div>
   </main>`;
 }
 
@@ -680,6 +924,7 @@ function bind(){
 
   if (parts[2] === "r") bindRoom(w, w.rooms.find(r => r.id === parts[3]));
   if (parts[2] === "finish") bindFinish(w);
+  if (parts[2] === "record") bindRecord(w);
 }
 
 function autoGrow(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
@@ -763,6 +1008,7 @@ const actions = {
     db.walks.push(w); save(); go(`#/w/${w.id}`);
     setTimeout(() => document.querySelector('[data-walk="address"]')?.focus(), 80);
   },
+  "sort": (w, b) => sortWalk(w, b),
   "add-room": w => { const r = { id: uid(), name:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`); },
   "next-room": w => {
     const cur = location.hash.split("/")[4];

@@ -10,7 +10,9 @@ I work with two real estate agents. Before a listing gets staged, they walk the 
 
 ## Features
 
-- **Dictate tasks room by room** with one big mic button (typing works too)
+- **One recording for the whole house.** Tap the mic once, walk through, and say each room name followed by what needs to happen
+- **AI sorting** turns the recording into rooms and clean task bullets (Claude Haiku, through a small Cloudflare Worker so the API key never touches the page). If there's no signal, basic on-device sorting takes over
+- **Review and edit** every room and task before making the PDF
 - **Owner vs. team tags.** End a task with "our team will do it" and it's tagged for the agents' team automatically, or tap to switch
 - **Branded PDF** with the brokerage logo, organized by room, owner tasks first
 - **Homeowner message** generated from the walkthrough (warm or brief), ready to send with the PDF from the iPhone share sheet
@@ -20,7 +22,7 @@ I work with two real estate agents. Before a listing gets staged, they walk the 
 
 ## Tech
 
-Plain HTML, CSS, and JavaScript in a single file, hosted on GitHub Pages. Speech uses the browser's built-in Web Speech API. PDFs are generated on the device with [jsPDF](https://github.com/parallax/jsPDF). A service worker caches the app for offline use.
+Plain HTML, CSS, and JavaScript in a single file, hosted on GitHub Pages. Speech uses the browser's built-in Web Speech API. PDFs are generated on the device with [jsPDF](https://github.com/parallax/jsPDF). A service worker caches the app for offline use. The `worker/` folder holds the Cloudflare Worker that calls the Claude API with structured JSON output.
 
 ## How it was built
 
