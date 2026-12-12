@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#024443">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StageReady">
+<title>StageReady</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --green:#024443; --green-2:#0b5a58; --green-soft:#e4eeed;
+  --gold:#b08d57; --gold-soft:#f4ede1;
+  --bg:#f6f4ef; --card:#ffffff; --ink:#1d2423; --muted:#6b7473; --line:#e6e2d9;
+  --danger:#b4462f;
+  --radius:16px;
+  --safe-b:env(safe-area-inset-bottom, 0px);
+  --safe-t:env(safe-area-inset-top, 0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+
+/* Top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--green);color:#fff;
+  padding:calc(var(--safe-t) + 10px) 14px 12px;display:flex;align-items:center;gap:8px;min-height:56px}
+.top h1{flex:1;margin:0;font-size:18px;font-weight:600;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .icon-btn{color:#fff}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.icon-btn:active{background:rgba(255,255,255,.15)}
+.icon-btn svg{width:22px;height:22px}
+
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(140px + var(--safe-b))}
+
+/* Home hero */
+.hero{background:var(--card);border-radius:var(--radius);padding:22px 20px;margin-bottom:18px;
+  border:1px solid var(--line);text-align:center}
+.hero img{height:46px;margin-bottom:10px}
+.hero .team{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.hero .app{font-size:26px;color:var(--green);margin:4px 0 0}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:15px 18px;border-radius:14px;font-weight:600;font-size:17px}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:active{background:var(--green-2)}
+.btn-ghost{background:var(--card);border:1px solid var(--line);color:var(--green)}
+.btn-gold{background:var(--gold);color:#fff}
+.btn svg{width:20px;height:20px}
+.btn-row{display:flex;gap:10px}
+.btn-row .btn{flex:1}
+
+.section-label{font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);
+  margin:24px 4px 10px;display:flex;justify-content:space-between;align-items:baseline}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.list-card{display:flex;align-items:center;gap:12px;padding:16px;margin-bottom:10px;width:100%;text-align:left}
+.list-card:active{background:#fbfaf7}
+.list-card .meta{flex:1;min-width:0}
+.list-card .title{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-card .sub{color:var(--muted);font-size:14px;margin-top:2px}
+.list-card .chev{color:#b9b4a8}
+.badge{min-width:30px;height:30px;padding:0 9px;border-radius:15px;background:var(--green-soft);color:var(--green);
+  font-weight:700;font-size:14px;display:grid;place-items:center}
+.badge.zero{background:#f0eee8;color:#a19c90}
+
+.empty{text-align:center;color:var(--muted);padding:28px 16px;font-size:15px}
+
+/* Fields */
+.field{padding:12px 16px;border-bottom:1px solid var(--line)}
+.field:last-child{border-bottom:0}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.4px;margin-bottom:2px}
+.field input{width:100%;border:0;outline:0;background:transparent;font-size:17px;padding:4px 0}
+.field input::placeholder{color:#b5b0a5}
+.field-row{display:flex;align-items:center;gap:8px}
+.field-row input{flex:1}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.toggle-row:last-child{border-bottom:0}
+.toggle-row .t{font-weight:500}
+.toggle-row .d{font-size:13px;color:var(--muted)}
+.switch{position:relative;width:51px;height:31px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#d8d4ca;border-radius:31px;transition:.2s}
+.switch span:before{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;
+  box-shadow:0 2px 4px rgba(0,0,0,.2);transition:.2s}
+.switch input:checked+span{background:var(--green)}
+.switch input:checked+span:before{transform:translateX(20px)}
+
+/* Room screen */
+.room-name{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 16px}
+.room-name input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:24px;font-weight:600;padding:10px 0;
+  font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:var(--green)}
+.room-name input::placeholder{color:#c2bdb1;font-weight:500}
+.mini-mic{width:44px;height:44px;border-radius:50%;background:var(--green-soft);color:var(--green);display:grid;place-items:center;flex:none}
+.mini-mic svg{width:20px;height:20px}
+.mini-mic.listening{background:var(--danger);color:#fff;animation:pulse 1.2s infinite}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 2px;margin:10px -16px 0;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:9px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:500;color:var(--green)}
+.chip:active{background:var(--green-soft)}
+
+.items{list-style:none;margin:0;padding:0}
+.item{display:flex;align-items:flex-start;gap:10px;padding:12px 10px 12px 14px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .num{width:22px;height:22px;border-radius:50%;background:#f0eee8;color:#8a8478;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none;margin-top:3px}
+.item textarea{flex:1;border:0;outline:0;resize:none;background:transparent;font-size:16px;line-height:1.4;padding:3px 0;min-height:28px;overflow:hidden}
+.item .actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.who{font-size:12px;font-weight:700;letter-spacing:.3px;padding:6px 10px;border-radius:10px;white-space:nowrap;
+  background:#f0eee8;color:#6f695d}
+.who.team{background:var(--green);color:#fff}
+.del{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#b0aa9c}
+.del svg{width:16px;height:16px}
+.del:active{background:#f3e3df;color:var(--danger)}
+.hint{font-size:13px;color:var(--muted);padding:10px 4px 0;text-align:center}
+
+/* Dictation dock */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(246,244,239,.94);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);
+  padding:10px 14px calc(12px + var(--safe-b))}
+.dock-inner{max-width:640px;margin:0 auto}
+.live{min-height:0;font-size:16px;color:var(--ink);padding:0 4px;text-align:center}
+.live.on{min-height:24px;margin-bottom:8px}
+.live em{color:var(--muted);font-style:normal}
+.dock-row{display:flex;align-items:center;gap:12px}
+.type-box{flex:1;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px 4px 4px 16px;min-width:0}
+.type-box input{flex:1;border:0;outline:0;background:transparent;font-size:16px;padding:10px 0;min-width:0}
+.add-btn{width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none}
+.add-btn:disabled{background:#d5d1c7}
+.add-btn svg{width:20px;height:20px}
+.big-mic{width:68px;height:68px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none;
+  box-shadow:0 6px 16px rgba(2,68,67,.32)}
+.big-mic svg{width:30px;height:30px}
+.big-mic.listening{background:var(--danger);box-shadow:0 0 0 0 rgba(180,70,47,.5);animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(180,70,47,.45)}70%{box-shadow:0 0 0 16px rgba(180,70,47,0)}100%{box-shadow:0 0 0 0 rgba(180,70,47,0)}}
+.team-default{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;background:#ebe8e0;border-radius:10px;padding:2px}
+.seg button{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--green);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+/* Finish */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 8px;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--green);font-family:"Iowan Old Style",Palatino,Georgia,serif}
+.stat span{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.3px}
+.msg{width:100%;min-height:240px;border:0;outline:0;resize:vertical;padding:16px;font-size:16px;line-height:1.5;background:transparent}
+.stack>*+*{margin-top:10px}
+.danger-link{display:block;margin:28px auto 0;color:var(--danger);font-weight:600;font-size:15px;padding:10px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(120px + var(--safe-b));z-index:50;
+  background:#1d2423;color:#fff;padding:12px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;
+  transition:.25s;display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+.toast button{color:#9fd3cf;font-weight:700}
+.logo-prev{height:40px;max-width:160px;object-fit:contain}
+.footer-note{text-align:center;color:#a39e92;font-size:12px;margin-top:28px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script src="jspdf.umd.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   StageReady: pre-staging walkthrough to branded PDF
+   Data lives only in this browser (localStorage).
+   ============================================================ */
+
+const STORE_KEY = "stageready:v1";
+const ROOM_PRESETS = ["Living Room","Kitchen","Dining Room","Family Room","Primary Bedroom","Bedroom","Primary Bath",
+  "Bathroom","Powder Room","Front Entry","Office","Basement","Laundry","Garage","Exterior","Backyard"];
+
+const ICON = {
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chev:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v14"/></svg>',
+  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+};
+
+/* ---------- State ---------- */
+const defaultSettings = () => ({
+  teamName: "Ben & Jocelyn Burton",
+  brokerage: "Houlihan Lawrence",
+  teamTag: "B&J",
+  signoff: "Ben & Jocelyn",
+  showContact: false,
+  contacts: [
+    { name: "Ben Burton", phone: "", email: "" },
+    { name: "Jocelyn Burton", phone: "", email: "" },
+  ],
+  customLogo: null,
+});
+
+let db = load();
+function load(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (raw && raw.walks) { raw.settings = Object.assign(defaultSettings(), raw.settings); return raw; }
+  }catch(e){}
+  return { walks: [], settings: defaultSettings() };
+}
+let saveTimer;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+    catch(e){ toast("Couldn't save. Storage may be full."); }
+  }, 150);
+}
+const uid = () => Math.random().toString(36).slice(2, 10);
+const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const findWalk = id => db.walks.find(w => w.id === id);
+const countItems = w => w.rooms.reduce((n, r) => n + r.items.filter(i => i.text.trim()).length, 0);
+function fmtDate(iso, long){
+  if(!iso) return "";
+  const [y,m,d] = iso.split("-").map(Number);
+  return new Date(y, m-1, d).toLocaleDateString("en-US", long ? {weekday:"long",month:"long",day:"numeric"} : {month:"short",day:"numeric",year:"numeric"});
+}
+function fmtPhone(p){
+  const d = String(p||"").replace(/\D/g,"");
+  if (d.length === 10) return `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
+  if (d.length === 11 && d[0]==="1") return `(${d.slice(1,4)}) ${d.slice(4,7)}-${d.slice(7)}`;
+  return p || "";
+}
+function cleanSpoken(t){
+  t = t.replace(/\s+/g," ").trim().replace(/[.。]+$/,"");
+  return t ? t[0].toUpperCase() + t.slice(1) : "";
+}
+/* Voice tagging: "...our team will do it" / "we'll handle it" / "B and J" at the start or end marks a task for the team */
+const TEAM_WHO = String.raw`(?:our team|the team|b\s*(?:and|&|n)\s*j|we|we'll|we will|we're going to|we are going to)`;
+const TEAM_END = new RegExp(String.raw`[\s,.;:\-–]*(?:(?:and|but)\s+)?(?:(?:our team|b\s*(?:and|&|n)\s*j)(?:\s+(?:will|'ll|is going to|can))?(?:\s+(?:do|handle|take care of|cover|get))?(?:\s+(?:it|that|this|those|them))?|${TEAM_WHO}(?:\s+(?:will|'ll))?\s+(?:do|handle|take care of|cover)(?:\s+(?:it|that|this|those|them))?)(?:\s+(?:for them|ourselves))?[\s.!]*$`, "i");
+const TEAM_START = new RegExp(String.raw`^\s*(?:our team|b\s*(?:and|&|n)\s*j|team)\s*[,:\-–]?\s+`, "i");
+function detectTeam(t){
+  let text = String(t || ""), team = false;
+  if (TEAM_END.test(text)) { text = text.replace(TEAM_END, ""); team = true; }
+  if (TEAM_START.test(text)) { text = text.replace(TEAM_START, ""); team = true; }
+  return { text, team };
+}
+const titleCase = t => cleanSpoken(t).replace(/\b([a-z])/g, c => c.toUpperCase());
+
+/* ---------- Logo (preloaded as data URL for the PDF) ---------- */
+let logoData = null;
+function loadLogo(){
+  if (db.settings.customLogo) { logoData = db.settings.customLogo; return; }
+  fetch("logo.png").then(r => r.blob()).then(b => {
+    const fr = new FileReader(); fr.onload = () => logoData = fr.result; fr.readAsDataURL(b);
+  }).catch(() => {});
+}
+loadLogo();
+const logoSrc = () => db.settings.customLogo || "logo.png";
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg, actionLabel, action){
+  const el = document.getElementById("toast");
+  el.innerHTML = `<span>${esc(msg)}</span>` + (actionLabel ? `<button id="toastAct">${esc(actionLabel)}</button>` : "");
+  el.classList.add("show");
+  if (actionLabel) document.getElementById("toastAct").onclick = () => { action(); el.classList.remove("show"); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), actionLabel ? 5000 : 2600);
+}
+
+/* ---------- Speech recognition ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recTarget = null;
+function stopDictation(){ if (rec) { try{ rec.stop(); }catch(e){} } }
+function startDictation(target, { onText, onDone, button, onStart }){
+  if (rec) { const same = recTarget === target; stopDictation(); if (same) return; }
+  if (!SR) { toast("Voice input isn't supported in this browser. Use the keyboard mic instead."); return; }
+  const r = new SR();
+  r.lang = "en-US"; r.continuous = true; r.interimResults = true;
+  let finalText = "", latest = "";
+  r.onresult = e => {
+    let interim = ""; finalText = "";
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t + " "; else interim += t;
+    }
+    latest = (finalText + interim).trim();
+    onText(latest);
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed")
+      toast("Microphone is blocked. Allow it in Settings, or use the keyboard mic.");
+    else if (e.error === "no-speech") toast("Didn't catch that. Tap the mic and try again.");
+    else if (e.error !== "aborted") toast("Voice input stopped (" + e.error + ").");
+  };
+  r.onend = () => {
+    rec = null; recTarget = null;
+    document.querySelectorAll(".listening").forEach(b => { b.classList.remove("listening"); if (b.dataset.idle) b.innerHTML = b.dataset.idle; });
+    onDone(latest);
+  };
+  try { r.start(); } catch(e){ toast("Couldn't start the microphone."); return; }
+  rec = r; recTarget = target;
+  onStart?.();
+  if (button) { button.dataset.idle = button.innerHTML; button.classList.add("listening"); button.innerHTML = ICON.stop; }
+}
+
+/* Keep the screen awake during a walkthrough, where supported */
+let wakeLock = null;
+async function keepAwake(on){
+  try{
+    if (on && !wakeLock && "wakeLock" in navigator) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => wakeLock = null); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  }catch(e){}
+}
+
+/* ---------- Router ---------- */
+function go(hash){ location.hash = hash; }
+window.addEventListener("hashchange", render);
+let teamDefault = false; // new dictated items default to homeowner
+
+function render(){
+  stopDictation();
+  const app = document.getElementById("app");
+  const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
+  let html;
+  if (parts[0] === "settings") html = viewSettings();
+  else if (parts[0] === "w" && findWalk(parts[1])) {
+    const w = findWalk(parts[1]);
+    if (parts[2] === "r" && w.rooms.find(r => r.id === parts[3])) html = viewRoom(w, w.rooms.find(r => r.id === parts[3]));
+    else if (parts[2] === "finish") html = viewFinish(w);
+    else html = viewWalk(w);
+  } else html = viewHome();
+  app.innerHTML = html;
+  keepAwake(parts[2] === "r");
+  window.scrollTo(0, 0);
+  bind();
+}
+
+function topbar(title, back, right=""){
+  return `<header class="top">
+    ${back ? `<button class="icon-btn" data-go="${back}" aria-label="Back">${ICON.back}</button>` : `<span style="width:4px"></span>`}
+    <h1>${esc(title)}</h1>${right}</header>`;
+}
+
+/* ---------- Views ---------- */
+function viewHome(){
+  const s = db.settings;
+  const walks = [...db.walks].sort((a,b) => (b.updated||0) - (a.updated||0));
+  return topbar("StageReady", null, `<button class="icon-btn" data-go="#/settings" aria-label="Settings">${ICON.gear}</button>`) + `
+  <main>
+    <div class="hero">
+      <img src="${esc(logoSrc())}" alt="${esc(s.brokerage)}">
+      <div class="team">${esc(s.teamName)}</div>
+      <h2 class="app serif">Staging Walkthroughs</h2>
+    </div>
+    <button class="btn btn-primary" data-act="new-walk">${ICON.plus} New walkthrough</button>
+    <div class="section-label"><span>Recent</span></div>
+    ${walks.length ? walks.map(w => {
+      const n = countItems(w);
+      return `<button class="card list-card" data-go="#/w/${w.id}">
+        <div class="meta"><div class="title">${esc(w.address || "Untitled property")}</div>
+        <div class="sub">${esc(fmtDate(w.date))} · ${w.rooms.length} room${w.rooms.length===1?"":"s"}</div></div>
+        <span class="badge ${n?"":"zero"}">${n}</span><span class="chev">${ICON.chev}</span></button>`;
+    }).join("") : `<div class="empty">No walkthroughs yet.<br>Tap <b>New walkthrough</b> when you arrive at the property.</div>`}
+    <div class="footer-note">Everything is saved on this phone only.</div>
+  </main>`;
+}
+
+function viewWalk(w){
+  const n = countItems(w);
+  return topbar(w.address || "New walkthrough", "#/") + `
+  <main>
+    <div class="card">
+      <div class="field"><label>Property address</label><input data-walk="address" value="${esc(w.address)}" placeholder="123 Main Street" autocomplete="off"></div>
+      <div class="field"><label>Homeowner name (optional)</label><input data-walk="owner" value="${esc(w.owner)}" placeholder="e.g. Alex Morgan" autocomplete="off"></div>
+      <div class="field"><label>Staging date (optional)</label><input type="date" data-walk="stagingDate" value="${esc(w.stagingDate)}"></div>
+    </div>
+    <div class="section-label"><span>Rooms</span><span>${n} task${n===1?"":"s"}</span></div>
+    ${w.rooms.map(r => {
+      const c = r.items.filter(i => i.text.trim()).length;
+      const t = r.items.filter(i => i.text.trim() && i.team).length;
+      return `<button class="card list-card" data-go="#/w/${w.id}/r/${r.id}">
+        <div class="meta"><div class="title">${esc(r.name || "Unnamed room")}</div>
+        <div class="sub">${c ? `${c - t} for owner${t ? ` · ${t} for ${esc(db.settings.teamTag)} team` : ""}` : "No tasks yet"}</div></div>
+        <span class="badge ${c?"":"zero"}">${c}</span><span class="chev">${ICON.chev}</span></button>`;
+    }).join("")}
+    <div class="stack">
+      <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add room</button>
+      <button class="btn btn-primary" data-go="#/w/${w.id}/finish" ${n ? "" : "disabled style='opacity:.45'"}>${ICON.doc} Finish &amp; create PDF</button>
+    </div>
+    <button class="danger-link" data-act="del-walk">Delete walkthrough</button>
+  </main>`;
+}
+
+function viewRoom(w, r){
+  const tag = db.settings.teamTag;
+  return topbar(w.address || "Walkthrough", `#/w/${w.id}`) + `
+  <main>
+    <div class="card room-name">
+      <input id="roomName" value="${esc(r.name)}" placeholder="Name this room" autocomplete="off">
+      <button class="mini-mic" id="roomMic" aria-label="Say room name">${ICON.mic}</button>
+    </div>
+    ${r.name ? "" : `<div class="chips">${ROOM_PRESETS.map(p => `<button class="chip" data-preset="${esc(p)}">${esc(p)}</button>`).join("")}</div>`}
+    <div class="section-label"><span>Tasks</span><span id="taskCount"></span></div>
+    <div class="card"><ul class="items" id="items"></ul></div>
+    <p class="hint" id="itemsHint"></p>
+    <div class="stack" style="margin-top:18px">
+      <button class="btn btn-ghost" data-act="next-room">${ICON.plus} Next room</button>
+    </div>
+  </main>
+  <div class="dock"><div class="dock-inner">
+    <div class="live" id="live"></div>
+    <div class="dock-row">
+      <div class="type-box">
+        <input id="newItem" placeholder="Type or tap the mic" autocomplete="off" enterkeyhint="done">
+        <button class="add-btn" id="addItem" aria-label="Add task" disabled>${ICON.up}</button>
+      </div>
+      <button class="big-mic" id="bigMic" aria-label="Dictate a task">${ICON.mic}</button>
+    </div>
+    <div class="team-default">New tasks go to
+      <span class="seg"><button data-def="0" class="${teamDefault?"":"on"}">Owner</button><button data-def="1" class="${teamDefault?"on":""}">${esc(tag)} team</button></span>
+    </div>
+  </div></div>`;
+}
+
+function itemsHTML(r){
+  const tag = db.settings.teamTag;
+  return r.items.map((i, n) => `<li class="item" data-id="${i.id}">
+      <span class="num">${n+1}</span>
+      <textarea rows="1" data-item="${i.id}">${esc(i.text)}</textarea>
+      <div class="actions">
+        <button class="who ${i.team?"team":""}" data-who="${i.id}">${i.team ? esc(tag)+" team" : "Owner"}</button>
+        <button class="del" data-del="${i.id}" aria-label="Delete">${ICON.x}</button>
+      </div></li>`).join("");
+}
+
+function viewFinish(w){
+  const n = countItems(w);
+  const team = w.rooms.reduce((k, r) => k + r.items.filter(i => i.text.trim() && i.team).length, 0);
+  w.tone = w.tone || "warm";
+  return topbar("Finish", `#/w/${w.id}`) + `
+  <main>
+    <div class="stats">
+      <div class="stat"><b>${w.rooms.filter(r => r.items.some(i => i.text.trim())).length}</b><span>ROOMS</span></div>
+      <div class="stat"><b>${n - team}</b><span>FOR OWNER</span></div>
+      <div class="stat"><b>${team}</b><span>${esc(db.settings.teamTag.toUpperCase())} TEAM</span></div>
+    </div>
+    <div class="section-label"><span>Checklist PDF</span></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" data-act="share-pdf">${ICON.share} Share PDF</button>
+      <button class="btn btn-ghost" data-act="preview-pdf">${ICON.doc} Preview</button>
+    </div>
+    <div class="section-label"><span>Message to homeowner</span>
+      <span class="seg"><button data-tone="warm" class="${w.tone==="warm"?"on":""}">Warm</button><button data-tone="brief" class="${w.tone==="brief"?"on":""}">Brief</button></span></div>
+    <div class="card"><textarea class="msg" id="msg">${esc(w.message || buildMessage(w))}</textarea></div>
+    <div class="stack" style="margin-top:10px">
+      <button class="btn btn-gold" data-act="share-both">${ICON.share} Send PDF + message</button>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-act="copy-msg">${ICON.copy} Copy</button>
+        <button class="btn btn-ghost" data-act="reset-msg">Reset text</button>
+      </div>
+    </div>
+    <p class="hint">Edit the message freely. Your changes are saved with this walkthrough.</p>
+  </main>`;
+}
+
+function viewSettings(){
+  const s = db.settings;
+  return topbar("Settings", "#/") + `
+  <main>
+    <div class="section-label"><span>Branding</span></div>
+    <div class="card">
+      <div class="field"><label>Team name (PDF header)</label><input data-set="teamName" value="${esc(s.teamName)}"></div>
+      <div class="field"><label>Brokerage</label><input data-set="brokerage" value="${esc(s.brokerage)}"></div>
+      <div class="field"><label>Team tag (marks tasks your team handles)</label><input data-set="teamTag" value="${esc(s.teamTag)}" maxlength="8"></div>
+      <div class="field"><label>Message sign-off</label><input data-set="signoff" value="${esc(s.signoff)}"></div>
+      <div class="toggle-row"><div><div class="t">Logo</div><div class="d">Use a high-resolution PNG for the sharpest PDF</div></div>
+        <img class="logo-prev" src="${esc(logoSrc())}" alt=""></div>
+      <div class="toggle-row" style="gap:10px">
+        <label class="btn btn-ghost" style="padding:10px;font-size:15px">Replace logo<input type="file" accept="image/png,image/jpeg" id="logoFile" hidden></label>
+        ${s.customLogo ? `<button class="btn btn-ghost" style="padding:10px;font-size:15px" data-act="reset-logo">Use default</button>` : ""}
+      </div>
+    </div>
+    <div class="section-label"><span>Contact info</span></div>
+    <div class="card">
+      <div class="toggle-row"><div><div class="t">Show on PDF</div><div class="d">Adds names, phones and emails to the footer</div></div>
+        <label class="switch"><input type="checkbox" id="showContact" ${s.showContact?"checked":""}><span></span></label></div>
+    </div>
+    ${s.contacts.map((c, i) => `<div class="card" style="margin-top:10px">
+      <div class="field"><label>Name</label><input data-contact="${i}" data-k="name" value="${esc(c.name)}"></div>
+      <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
+      <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
+    </div>`).join("")}
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v1</div>
+  </main>`;
+}
+
+/* ---------- Owner message (template, no AI) ---------- */
+function joinList(a){ return a.length < 2 ? a.join("") : a.length === 2 ? a.join(" and ") : a.slice(0,-1).join(", ") + ", and " + a[a.length-1]; }
+function buildMessage(w){
+  const s = db.settings;
+  const first = (w.owner || "").trim().split(/\s+/)[0];
+  const hi = first ? `Hi ${first},` : "Hi there,";
+  const addr = (w.address || "").trim() || "the house";
+  const rooms = w.rooms.map(r => ({ name: r.name || "Unnamed room", owner: r.items.filter(i => i.text.trim() && !i.team).length }));
+  const ownerCount = rooms.reduce((k, r) => k + r.owner, 0);
+  const teamCount = countItems(w) - ownerCount;
+  const busiest = rooms.filter(r => r.owner).sort((a,b) => b.owner - a.owner).slice(0, 2).map(r => r.name.toLowerCase());
+  const by = w.stagingDate ? ` before staging on ${fmtDate(w.stagingDate, true)}` : " before staging";
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  if (w.tone === "brief") {
+    let m = `${hi} here's the staging prep checklist for ${addr}. `;
+    m += ownerCount ? `There ${ownerCount===1?"is":"are"} ${plural(ownerCount,"item")} for you to take care of${by}` : `There's nothing on your side right now`;
+    m += teamCount ? `, and anything marked "${s.teamTag}" is on us.` : ".";
+    return m + ` Let us know if you have any questions!\n\n${s.signoff}`;
+  }
+  let m = `${hi}\n\nThank you for walking through ${addr} with us today. Attached is your staging prep checklist, organized room by room.\n\n`;
+  if (ownerCount) {
+    m += `There ${ownerCount===1?"is":"are"} ${plural(ownerCount,"item")} for you to take care of${by}.`;
+    if (busiest.length && rooms.filter(r => r.owner).length > 2) m += ` Most of the work is in the ${joinList(busiest)}, so starting there will make the rest go quickly.`;
+    m += "\n\n";
+  }
+  if (teamCount) m += `Our team will handle the ${plural(teamCount,"item")} marked "${s.teamTag}", so you don't need to worry about ${teamCount===1?"that one":"those"}.\n\n`;
+  m += `Please reach out with any questions along the way. We're excited to get the house ready to shine!\n\n${s.signoff}`;
+  return m;
+}
+
+/* ---------- PDF ---------- */
+const C = { green:[2,68,67], gold:[176,141,87], ink:[34,38,37], muted:[120,124,122], line:[226,222,212], soft:[228,238,237], box:[176,170,158] };
+function buildPDF(w){
+  const { jsPDF } = window.jspdf;
+  const s = db.settings;
+  const doc = new jsPDF({ unit:"pt", format:"letter" });
+  const W = 612, H = 792, M = 50, R = W - M, CW = R - M, FOOT = s.showContact ? 74 : 54;
+  const set = (font, style, size, color) => { doc.setFont(font, style); doc.setFontSize(size); doc.setTextColor(...color); };
+
+  // Header
+  let y = 44;
+  if (logoData) {
+    try{ const p = doc.getImageProperties(logoData); const h = 42, wd = Math.min(150, h * p.width / p.height); doc.addImage(logoData, M, y - 4, wd, wd * p.height / p.width); }catch(e){}
+  }
+  set("times","normal",22,C.green); doc.text("Staging Prep Checklist", R, y + 14, { align:"right" });
+  set("helvetica","bold",11,C.gold); doc.text((w.address || "Property").toUpperCase(), R, y + 32, { align:"right", charSpace:0.8 });
+  const sub = [w.owner ? `Prepared for ${w.owner}` : "", `Walkthrough ${fmtDate(w.date)}`].filter(Boolean).join("  ·  ");
+  set("helvetica","normal",9,C.muted); doc.text(sub, R, y + 46, { align:"right" });
+  y += 66;
+  doc.setDrawColor(...C.green); doc.setLineWidth(1.2); doc.line(M, y, R, y);
+
+  // Summary band
+  const all = w.rooms.flatMap(r => r.items.filter(i => i.text.trim()));
+  const teamN = all.filter(i => i.team).length, ownerN = all.length - teamN;
+  y += 12;
+  doc.setFillColor(247,245,240); doc.rect(M, y, CW, 34, "F");
+  set("helvetica","bold",10,C.ink);
+  const sumL = `${ownerN} task${ownerN===1?"":"s"} for you` + (w.stagingDate ? `, to finish by ${fmtDate(w.stagingDate, true)}` : "");
+  doc.text(sumL, M + 12, y + 21);
+  if (teamN) {
+    const label = s.teamTag.toUpperCase();
+    set("helvetica","normal",9,C.muted);
+    const note = ` = handled by our team (${teamN})`;
+    const nw = doc.getTextWidth(note);
+    set("helvetica","bold",7,[255,255,255]);
+    const pw = doc.getTextWidth(label) + 12;
+    const px = R - 12 - nw - pw;
+    doc.setFillColor(...C.green); doc.roundedRect(px, y + 11, pw, 13, 3, 3, "F");
+    doc.text(label, px + pw/2, y + 20, { align:"center" });
+    set("helvetica","normal",9,C.muted); doc.text(note, R - 12 - nw, y + 20.5);
+  }
+  y += 34 + 22;
+
+  // Rooms
+  const maxY = H - FOOT - 10;
+  const textW = CW - 24 - 56;
+  const rooms = w.rooms.filter(r => r.items.some(i => i.text.trim()));
+  rooms.forEach(r => {
+    const items = r.items.filter(i => i.text.trim()).sort((a,b) => (a.team?1:0) - (b.team?1:0)); // owner tasks first
+    set("helvetica","normal",10,C.ink);
+    const rows = items.map(i => ({ i, lines: doc.splitTextToSize(i.text.trim(), textW) }));
+    const rowH = rw => rw.lines.length * 13 + 7.5;
+    const headH = 23, blockH = headH + rows.reduce((k, rw) => k + rowH(rw), 0);
+    if (y + Math.min(blockH, headH + rowH(rows[0])) > maxY || (blockH < maxY - 110 && y + blockH > maxY)) { doc.addPage(); y = 56; }
+    // Room heading
+    set("helvetica","bold",9.5,C.green); doc.text((r.name || "Unnamed room").toUpperCase(), M, y, { charSpace:1.6 });
+    set("helvetica","normal",8.5,C.muted); doc.text(`${items.length} task${items.length===1?"":"s"}`, R, y, { align:"right" });
+    doc.setDrawColor(...C.gold); doc.setLineWidth(0.6); doc.line(M, y + 6, R, y + 6);
+    y += headH - 4;
+    rows.forEach((rw, idx) => {
+      const h = rowH(rw);
+      if (y + h > maxY) {
+        doc.addPage(); y = 56;
+        set("helvetica","bold",8.5,C.muted); doc.text(`${(r.name || "Room").toUpperCase()} (CONTINUED)`, M, y, { charSpace:1.2 }); y += 18;
+      }
+      doc.setDrawColor(...C.box); doc.setLineWidth(0.9); doc.roundedRect(M + 2, y - 8.5, 10, 10, 2, 2, "S");
+      set("helvetica","normal",10,rw.i.team ? C.muted : C.ink);
+      doc.text(rw.lines, M + 24, y, { lineHeightFactor: 1.3 });
+      if (rw.i.team) {
+        set("helvetica","bold",6.8,[255,255,255]);
+        const label = s.teamTag.toUpperCase(), pw = doc.getTextWidth(label) + 12;
+        doc.setFillColor(...C.green); doc.roundedRect(R - pw, y - 9, pw, 12, 3, 3, "F");
+        doc.text(label, R - pw/2, y - 0.8, { align:"center" });
+      }
+      y += h;
+      if (idx < rows.length - 1) { doc.setDrawColor(...C.line); doc.setLineWidth(0.5); doc.line(M + 24, y - 10, R, y - 10); }
+    });
+    y += 11;
+  });
+
+  // Footer on every page
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    const fy = H - FOOT + 14;
+    doc.setDrawColor(...C.line); doc.setLineWidth(0.6); doc.line(M, fy, R, fy);
+    set("helvetica","bold",8.5,C.green); doc.text(`${s.teamName}`.toUpperCase(), M, fy + 16, { charSpace:1 });
+    const tw = doc.getTextWidth(`${s.teamName}`.toUpperCase()) + `${s.teamName}`.length * 1;
+    set("helvetica","normal",8.5,C.muted); doc.text(`  |  ${s.brokerage}`, M + tw, fy + 16);
+    doc.text(`Page ${p} of ${pages}`, R, fy + 16, { align:"right" });
+    if (s.showContact) {
+      const line = s.contacts.filter(c => c.name && (c.phone || c.email))
+        .map(c => [c.name, fmtPhone(c.phone), c.email].filter(Boolean).join("  ")).join("      ");
+      if (line) { set("helvetica","normal",8,C.muted); doc.text(doc.splitTextToSize(line, CW), M, fy + 31); }
+    }
+  }
+  return doc;
+}
+function pdfName(w){ return `Staging Checklist - ${(w.address || "Property").replace(/[\\/:*?"<>|]/g,"")}.pdf`; }
+function pdfFile(w){ return new File([buildPDF(w).output("blob")], pdfName(w), { type:"application/pdf" }); }
+function download(file){
+  const url = URL.createObjectURL(file), a = document.createElement("a");
+  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function sharePDF(w, withText){
+  const file = pdfFile(w);
+  const text = document.getElementById("msg")?.value || "";
+  const data = { files:[file], title: pdfName(w) };
+  if (withText) data.text = text;
+  if (navigator.canShare && navigator.canShare(data)) {
+    try { await navigator.share(data); } catch(e){ if (e.name !== "AbortError") toast("Sharing didn't work. Try Preview instead."); }
+  } else {
+    download(file);
+    if (withText) { try{ await navigator.clipboard.writeText(text); toast("PDF downloaded and message copied."); }catch(e){ toast("PDF downloaded."); } }
+    else toast("PDF downloaded.");
+  }
+}
+
+/* ---------- Event binding ---------- */
+function touch(w){ w.updated = Date.now(); save(); }
+function bind(){
+  const app = document.getElementById("app");
+  app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { if (!b.disabled) go(b.dataset.go); });
+  const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
+  const w = parts[0] === "w" ? findWalk(parts[1]) : null;
+
+  app.querySelectorAll("[data-act]").forEach(b => b.onclick = () => actions[b.dataset.act]?.(w, b));
+
+  app.querySelectorAll("[data-walk]").forEach(inp => inp.oninput = () => {
+    w[inp.dataset.walk] = inp.value; if (inp.dataset.walk === "address") app.querySelector(".top h1").textContent = inp.value || "New walkthrough";
+    touch(w);
+  });
+
+  // Settings
+  app.querySelectorAll("[data-set]").forEach(inp => inp.oninput = () => { db.settings[inp.dataset.set] = inp.value; save(); });
+  app.querySelectorAll("[data-contact]").forEach(inp => inp.oninput = () => { db.settings.contacts[+inp.dataset.contact][inp.dataset.k] = inp.value; save(); });
+  const sc = document.getElementById("showContact"); if (sc) sc.onchange = () => { db.settings.showContact = sc.checked; save(); };
+  const lf = document.getElementById("logoFile");
+  if (lf) lf.onchange = () => {
+    const f = lf.files[0]; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => { db.settings.customLogo = fr.result; logoData = fr.result; save(); render(); toast("Logo updated."); };
+    fr.readAsDataURL(f);
+  };
+
+  if (parts[2] === "r") bindRoom(w, w.rooms.find(r => r.id === parts[3]));
+  if (parts[2] === "finish") bindFinish(w);
+}
+
+function autoGrow(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+
+function bindRoom(w, r){
+  const list = document.getElementById("items"), hint = document.getElementById("itemsHint"), countEl = document.getElementById("taskCount");
+  const nameInp = document.getElementById("roomName"), newItem = document.getElementById("newItem"), addBtn = document.getElementById("addItem");
+  const live = document.getElementById("live");
+
+  function drawItems(){
+    list.innerHTML = itemsHTML(r);
+    list.parentElement.style.display = r.items.length ? "" : "none";
+    const n = r.items.length; countEl.textContent = n ? `${n}` : "";
+    hint.innerHTML = n ? "Tap a task to edit it. Tap Owner to switch who handles it." :
+      `Tap the <b>green mic</b> and say one task, like "Clear everything off the counters." Tap again when you're done.<br>End with <b>"our team will do it"</b> to tag it ${esc(db.settings.teamTag)}.`;
+    list.querySelectorAll("textarea").forEach(t => {
+      autoGrow(t);
+      t.oninput = () => { r.items.find(i => i.id === t.dataset.item).text = t.value; autoGrow(t); touch(w); };
+      t.onblur = () => { if (!t.value.trim()) { r.items = r.items.filter(i => i.id !== t.dataset.item); touch(w); drawItems(); } };
+    });
+    list.querySelectorAll("[data-who]").forEach(b => b.onclick = () => {
+      const it = r.items.find(i => i.id === b.dataset.who); it.team = !it.team; touch(w);
+      b.classList.toggle("team", it.team); b.textContent = it.team ? db.settings.teamTag + " team" : "Owner";
+    });
+    list.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      const idx = r.items.findIndex(i => i.id === b.dataset.del), [gone] = r.items.splice(idx, 1);
+      touch(w); drawItems();
+      toast("Task deleted.", "Undo", () => { r.items.splice(idx, 0, gone); touch(w); drawItems(); });
+    });
+  }
+  drawItems();
+
+  function addItem(text){
+    const tagged = detectTeam(text);
+    text = cleanSpoken(tagged.text); if (!text) return;
+    const team = tagged.team || teamDefault;
+    r.items.push({ id: uid(), text, team }); touch(w); drawItems();
+    return team;
+    list.lastElementChild?.scrollIntoView({ behavior:"smooth", block:"center" });
+  }
+
+  nameInp.oninput = () => { r.name = nameInp.value; touch(w); };
+  nameInp.onchange = () => { if (r.name && document.querySelector(".chips")) render(); };
+  document.querySelectorAll("[data-preset]").forEach(c => c.onclick = () => { r.name = c.dataset.preset; touch(w); render(); });
+  document.getElementById("roomMic").onclick = e => startDictation("room", {
+    button: e.currentTarget,
+    onText: t => { nameInp.value = titleCase(t); },
+    onDone: t => { if (t) { r.name = titleCase(t); touch(w); render(); } }
+  });
+
+  newItem.oninput = () => addBtn.disabled = !newItem.value.trim();
+  const commitTyped = () => { addItem(newItem.value); newItem.value = ""; addBtn.disabled = true; };
+  addBtn.onclick = commitTyped;
+  newItem.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); commitTyped(); } };
+
+  document.getElementById("bigMic").onclick = e => startDictation("task", {
+    button: e.currentTarget,
+    onStart: () => { live.className = "live on"; live.innerHTML = "<em>Listening… tap the red button when done</em>"; },
+    onText: t => { live.className = "live on"; live.innerHTML = t ? esc(t) : "<em>Listening…</em>"; },
+    onDone: t => { live.className = "live"; live.innerHTML = ""; if (t) { const team = addItem(t); toast(team ? `Task added for ${db.settings.teamTag} team.` : "Task added."); } }
+  });
+
+  document.querySelectorAll("[data-def]").forEach(b => b.onclick = () => {
+    teamDefault = b.dataset.def === "1";
+    document.querySelectorAll("[data-def]").forEach(x => x.classList.toggle("on", x === b));
+  });
+}
+
+function bindFinish(w){
+  const msg = document.getElementById("msg");
+  msg.oninput = () => { w.message = msg.value; touch(w); };
+  document.querySelectorAll("[data-tone]").forEach(b => b.onclick = () => {
+    w.tone = b.dataset.tone; w.message = ""; touch(w); msg.value = buildMessage(w);
+    document.querySelectorAll("[data-tone]").forEach(x => x.classList.toggle("on", x === b));
+  });
+}
+
+const actions = {
+  "new-walk": () => {
+    const w = { id: uid(), address:"", owner:"", stagingDate:"", date: todayISO(), rooms: [], updated: Date.now() };
+    db.walks.push(w); save(); go(`#/w/${w.id}`);
+    setTimeout(() => document.querySelector('[data-walk="address"]')?.focus(), 80);
+  },
+  "add-room": w => { const r = { id: uid(), name:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`); },
+  "next-room": w => {
+    const cur = location.hash.split("/")[4];
+    const room = w.rooms.find(r => r.id === cur);
+    if (room && !room.name && !room.items.length) { w.rooms = w.rooms.filter(r => r !== room); }
+    const r = { id: uid(), name:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`);
+  },
+  "del-walk": (w, b) => {
+    if (b.dataset.armed) { db.walks = db.walks.filter(x => x !== w); save(); go("#/"); return; }
+    b.dataset.armed = "1"; b.textContent = "Tap again to delete for good";
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Delete walkthrough"; } }, 4000);
+  },
+  "share-pdf": w => sharePDF(w, false),
+  "share-both": w => sharePDF(w, true),
+  "preview-pdf": w => {
+    const url = URL.createObjectURL(pdfFile(w));
+    const win = window.open(url, "_blank");
+    if (!win) location.href = url;
+  },
+  "copy-msg": async () => {
+    try { await navigator.clipboard.writeText(document.getElementById("msg").value); toast("Message copied."); }
+    catch(e){ toast("Couldn't copy. Select the text and copy it manually."); }
+  },
+  "reset-msg": w => { w.message = ""; touch(w); document.getElementById("msg").value = buildMessage(w); toast("Message reset."); },
+  "reset-logo": () => { db.settings.customLogo = null; save(); loadLogo(); render(); },
+};
+
+// Drop empty rooms when leaving a room screen
+window.addEventListener("hashchange", e => {
+  const m = (e.oldURL.split("#")[1] || "").match(/^\/w\/([^/]+)\/r\/([^/]+)/);
+  if (!m) return; const w = findWalk(m[1]); if (!w) return;
+  const before = w.rooms.length; w.rooms = w.rooms.filter(r => r.name.trim() || r.items.length);
+  if (w.rooms.length !== before) { save(); if (location.hash === `#/w/${w.id}`) render(); }
+});
+
+render();
+
+// Offline support once hosted (https)
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
