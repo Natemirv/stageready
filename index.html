@@ -114,6 +114,10 @@ main{max-width:640px;margin:0 auto;padding:16px 16px calc(140px + var(--safe-b))
 .who{font-size:12px;font-weight:700;letter-spacing:.3px;padding:6px 10px;border-radius:10px;white-space:nowrap;
   background:#f0eee8;color:#6f695d}
 .who.team{background:var(--green);color:#fff}
+.who-seg{display:inline-flex;background:#ebe8e0;border-radius:10px;padding:2px}
+.who-seg button{padding:7px 9px;border-radius:8px;font-size:12px;font-weight:700;color:#8a8478;white-space:nowrap}
+.who-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.who-seg button.on.team{background:var(--green);color:#fff}
 .del{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#b0aa9c}
 .del svg{width:16px;height:16px}
 .del:active{background:#f3e3df;color:var(--danger)}
@@ -377,6 +381,7 @@ function render(){
     if (parts[2] === "r" && w.rooms.find(r => r.id === parts[3])) html = viewRoom(w, w.rooms.find(r => r.id === parts[3]));
     else if (parts[2] === "finish") html = viewFinish(w);
     else if (parts[2] === "record") html = viewRecord(w);
+    else if (parts[2] === "review") html = viewReview(w);
     else html = viewWalk(w);
   } else html = viewHome();
   app.innerHTML = html;
@@ -451,6 +456,7 @@ function viewWalk(w){
     }).join("")}
     <div class="stack">
       <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add room by hand</button>
+      ${n ? `<button class="btn btn-ghost" data-go="#/w/${w.id}/review">Review all tasks</button>` : ""}
       <button class="btn btn-primary" data-go="#/w/${w.id}/finish" ${n ? "" : "disabled style='opacity:.45'"}>${ICON.doc} Finish &amp; create PDF</button>
     </div>
     ${(w.transcripts || []).length ? `<details class="card" style="margin-top:16px;padding:12px 16px"><summary style="font-weight:600;color:var(--green)">Original recording (${wordCount(w.transcripts.join(" "))} words)</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:10px;color:var(--ink)">${esc(w.transcripts.join("\n\n"))}</div></details>` : ""}
@@ -657,7 +663,7 @@ async function sortWalk(w, btn, mode){
   w.transcripts = (w.transcripts || []).concat([text]); // keep the original words
   w.transcript = ""; w.sortError = ""; recorder = null; touch(w);
   toast(how === "ai" ? `Sorted ${added} task${added===1?"":"s"} into ${rooms.length} room${rooms.length===1?"":"s"}. Check each room.` : `Basic sort made ${added} tasks. Please check them carefully.`);
-  if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render();
+  go(added ? `#/w/${w.id}/review` : `#/w/${w.id}`);
 }
 
 function bindRecord(w){
@@ -706,9 +712,36 @@ function itemsHTML(r){
       <span class="num">${n+1}</span>
       <textarea rows="1" data-item="${i.id}">${esc(i.text)}</textarea>
       <div class="actions">
-        <button class="who ${i.team?"team":""}" data-who="${i.id}">${i.team ? esc(tag)+" team" : "Owner"}</button>
+        <span class="who-seg"><button class="${i.team?"":"on"}" data-who="${i.id}" data-v="0">Owner</button><button class="${i.team?"on team":""}" data-who="${i.id}" data-v="1">${esc(tag)}</button></span>
         <button class="del" data-del="${i.id}" aria-label="Delete">${ICON.x}</button>
       </div></li>`).join("");
+}
+
+function viewReview(w){
+  const rooms = w.rooms.filter(r => r.items.length);
+  return topbar("Review tasks", `#/w/${w.id}`) + `
+  <main>
+    <p class="hint" style="text-align:left;padding:0 4px 4px">Check every task. Tap <b>Owner</b> or <b>${esc(db.settings.teamTag)}</b> to set who handles it, tap the text to edit it, or tap × to remove it.</p>
+    ${rooms.map(r => `<div class="section-label"><span>${esc(r.name || "Unnamed room")}</span><a href="#/w/${w.id}/r/${r.id}" style="color:var(--green);text-transform:none;letter-spacing:0">Edit room</a></div>
+      <div class="card" data-room="${r.id}"><ul class="items">${itemsHTML(r)}</ul></div>`).join("") || `<div class="empty">No tasks yet.</div>`}
+    <div class="stack" style="margin-top:20px">
+      <button class="btn btn-primary" data-go="#/w/${w.id}/finish">${ICON.doc} Looks good, create PDF</button>
+    </div>
+  </main>`;
+}
+function bindReview(w){
+  const app = document.getElementById("app");
+  const roomOf = el => w.rooms.find(r => r.id === el.closest("[data-room]").dataset.room);
+  bindWho(app, roomOf, w);
+  app.querySelectorAll("textarea[data-item]").forEach(t => {
+    autoGrow(t);
+    t.oninput = () => { const it = roomOf(t).items.find(i => i.id === t.dataset.item); if (it) it.text = t.value; autoGrow(t); touch(w); };
+  });
+  app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const r = roomOf(b), idx = r.items.findIndex(i => i.id === b.dataset.del), [gone] = r.items.splice(idx, 1);
+    touch(w); const y = window.scrollY; render(); window.scrollTo(0, y);
+    toast("Task deleted.", "Undo", () => { r.items.splice(idx, 0, gone); touch(w); const y2 = window.scrollY; render(); window.scrollTo(0, y2); });
+  });
 }
 
 function viewFinish(w){
@@ -727,9 +760,8 @@ function viewFinish(w){
       <button class="btn btn-primary" data-act="share-pdf">${ICON.share} Share PDF</button>
       <button class="btn btn-ghost" data-act="preview-pdf">${ICON.doc} Preview</button>
     </div>
-    <div class="section-label"><span>Message to homeowner</span>
-      <span class="seg"><button data-tone="warm" class="${w.tone==="warm"?"on":""}">Warm</button><button data-tone="brief" class="${w.tone==="brief"?"on":""}">Brief</button></span></div>
-    <div class="card"><textarea class="msg" id="msg">${esc(w.message || buildMessage(w))}</textarea></div>
+    <div class="section-label"><span>Message to homeowner</span></div>
+    <div class="card"><textarea class="msg" id="msg" style="min-height:130px">${esc(w.message || buildMessage(w))}</textarea></div>
     <div class="stack" style="margin-top:10px">
       <button class="btn btn-gold" data-act="share-both">${ICON.share} Send PDF + message</button>
       <div class="btn-row">
@@ -750,7 +782,6 @@ function viewSettings(){
       <div class="field"><label>Team name (PDF header)</label><input data-set="teamName" value="${esc(s.teamName)}"></div>
       <div class="field"><label>Brokerage</label><input data-set="brokerage" value="${esc(s.brokerage)}"></div>
       <div class="field"><label>Team tag (marks tasks your team handles)</label><input data-set="teamTag" value="${esc(s.teamTag)}" maxlength="8"></div>
-      <div class="field"><label>Message sign-off</label><input data-set="signoff" value="${esc(s.signoff)}"></div>
       <div class="toggle-row"><div><div class="t">Logo</div><div class="d">Use a high-resolution PNG for the sharpest PDF</div></div>
         <img class="logo-prev" src="${esc(logoSrc())}" alt=""></div>
       <div class="toggle-row" style="gap:10px">
@@ -775,40 +806,21 @@ function viewSettings(){
       <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
       <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
     </div>`).join("")}
-    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v2.1</div>
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v2.2</div>
   </main>`;
 }
 
 /* ---------- Owner message (template, no AI) ---------- */
 function joinList(a){ return a.length < 2 ? a.join("") : a.length === 2 ? a.join(" and ") : a.slice(0,-1).join(", ") + ", and " + a[a.length-1]; }
 function buildMessage(w){
-  const s = db.settings;
   const first = (w.owner || "").trim().split(/\s+/)[0];
-  const hi = first ? `Hi ${first},` : "Hi there,";
-  const addr = (w.address || "").trim() || "the house";
-  const rooms = w.rooms.map(r => ({ name: r.name || "Unnamed room", owner: r.items.filter(i => i.text.trim() && !i.team).length }));
-  const ownerCount = rooms.reduce((k, r) => k + r.owner, 0);
-  const teamCount = countItems(w) - ownerCount;
-  const busiest = rooms.filter(r => r.owner).sort((a,b) => b.owner - a.owner).slice(0, 2).map(r => r.name.toLowerCase());
-  const by = w.stagingDate ? ` before staging on ${fmtDate(w.stagingDate, true)}` : " before staging";
-  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-  if (w.tone === "brief") {
-    let m = `${hi} here's the staging prep checklist for ${addr}. `;
-    m += ownerCount ? `There ${ownerCount===1?"is":"are"} ${plural(ownerCount,"item")} for you to take care of${by}` : `There's nothing on your side right now`;
-    m += teamCount ? `, and anything marked "${s.teamTag}" is on us.` : ".";
-    return m + ` Let us know if you have any questions!\n\n${s.signoff}`;
-  }
-  let m = `${hi}\n\nThank you for walking through ${addr} with us today. Attached is your staging prep checklist, organized room by room.\n\n`;
-  if (ownerCount) {
-    m += `There ${ownerCount===1?"is":"are"} ${plural(ownerCount,"item")} for you to take care of${by}.`;
-    if (busiest.length && rooms.filter(r => r.owner).length > 2) m += ` Most of the work is in the ${joinList(busiest)}, so starting there will make the rest go quickly.`;
-    m += "\n\n";
-  }
-  if (teamCount) m += `Our team will handle the ${plural(teamCount,"item")} marked "${s.teamTag}", so you don't need to worry about ${teamCount===1?"that one":"those"}.\n\n`;
-  m += `Please reach out with any questions along the way. We're excited to get the house ready to shine!\n\n${s.signoff}`;
-  return m;
+  const hasTeam = w.rooms.some(r => r.items.some(i => i.text.trim() && i.team));
+  let m = `Hi ${first || "there"}, attached is the staging prep checklist, organized room by room.`;
+  if (hasTeam) m += ` Our team will handle the items marked ${db.settings.teamTag}.`;
+  return m + " Please reach out with any questions along the way!";
 }
+// Messages saved by older versions get the new wording
+db.walks.forEach(w => { if (w.message && /Thank you for walking through|here's the staging prep checklist for/.test(w.message)) w.message = ""; });
 
 /* ---------- PDF ---------- */
 const C = { green:[2,68,67], gold:[176,141,87], ink:[34,38,37], muted:[120,124,122], line:[226,222,212], soft:[228,238,237], box:[176,170,158] };
@@ -853,42 +865,84 @@ function buildPDF(w){
   }
   y += 34 + 22;
 
-  // Rooms
-  const maxY = H - FOOT - 10;
-  const textW = CW - 24 - 56;
+  // Rooms: pick the layout that fits best, measuring real rendered heights
+  const maxY = H - FOOT - 10, startY = y, GUT = 24;
   const rooms = w.rooms.filter(r => r.items.some(i => i.text.trim()));
-  rooms.forEach(r => {
-    const items = r.items.filter(i => i.text.trim()).sort((a,b) => (a.team?1:0) - (b.team?1:0)); // owner tasks first
-    set("helvetica","normal",10,C.ink);
-    const rows = items.map(i => ({ i, lines: doc.splitTextToSize(i.text.trim(), textW) }));
-    const rowH = rw => rw.lines.length * 13 + 7.5;
-    const headH = 23, blockH = headH + rows.reduce((k, rw) => k + rowH(rw), 0);
-    if (y + Math.min(blockH, headH + rowH(rows[0])) > maxY || (blockH < maxY - 110 && y + blockH > maxY)) { doc.addPage(); y = 56; }
-    // Room heading
-    set("helvetica","bold",9.5,C.green); doc.text((r.name || "Unnamed room").toUpperCase(), M, y, { charSpace:1.6 });
-    set("helvetica","normal",8.5,C.muted); doc.text(`${items.length} task${items.length===1?"":"s"}`, R, y, { align:"right" });
-    doc.setDrawColor(...C.gold); doc.setLineWidth(0.6); doc.line(M, y + 6, R, y + 6);
-    y += headH - 4;
-    rows.forEach((rw, idx) => {
-      const h = rowH(rw);
-      if (y + h > maxY) {
-        doc.addPage(); y = 56;
-        set("helvetica","bold",8.5,C.muted); doc.text(`${(r.name || "Room").toUpperCase()} (CONTINUED)`, M, y, { charSpace:1.2 }); y += 18;
-      }
-      doc.setDrawColor(...C.box); doc.setLineWidth(0.9); doc.roundedRect(M + 2, y - 8.5, 10, 10, 2, 2, "S");
-      set("helvetica","normal",10,rw.i.team ? C.muted : C.ink);
-      doc.text(rw.lines, M + 24, y, { lineHeightFactor: 1.3 });
-      if (rw.i.team) {
-        set("helvetica","bold",6.8,[255,255,255]);
-        const label = s.teamTag.toUpperCase(), pw = doc.getTextWidth(label) + 12;
-        doc.setFillColor(...C.green); doc.roundedRect(R - pw, y - 9, pw, 12, 3, 3, "F");
-        doc.text(label, R - pw/2, y - 0.8, { align:"center" });
-      }
-      y += h;
-      if (idx < rows.length - 1) { doc.setDrawColor(...C.line); doc.setLineWidth(0.5); doc.line(M + 24, y - 10, R, y - 10); }
+  const LAYOUTS = [
+    { name:"roomy", cols:1, fs:10,  lh:13,   pad:7.5, head:23, gap:11, hfs:9.5, box:10 },
+    { name:"tight", cols:1, fs:9.5, lh:12,   pad:5,   head:20, gap:8,  hfs:9,   box:9 },
+    { name:"two",   cols:2, fs:9,   lh:11.2, pad:5,   head:20, gap:9,  hfs:8.5, box:8.5 },
+    { name:"compact", cols:2, fs:8.5, lh:10.4, pad:4, head:18.5, gap:7, hfs:8,   box:8 },
+  ];
+  const tagW = (() => { set("helvetica","bold",6.8,C.ink); return doc.getTextWidth(s.teamTag.toUpperCase()) + 12; })();
+  function blocks(L){
+    const colW = (CW - GUT * (L.cols - 1)) / L.cols, textW = colW - 22 - tagW - 6;
+    set("helvetica","normal",L.fs,C.ink);
+    return rooms.map(r => {
+      const items = r.items.filter(i => i.text.trim()).sort((a,b) => (a.team?1:0) - (b.team?1:0)); // owner tasks first
+      const rows = items.map(i => { const lines = doc.splitTextToSize(i.text.trim(), textW); return { i, lines, h: lines.length * L.lh + L.pad }; });
+      return { r, rows, h: L.head - 4 + rows.reduce((k, rw) => k + rw.h, 0) };
     });
-    y += 11;
-  });
+  }
+  // Lays blocks into columns/pages. With draw=false it only counts pages.
+  function place(L, draw, cap, capPage){
+    const colW = (CW - GUT * (L.cols - 1)) / L.cols, bl = blocks(L);
+    let page = 1, col = 0, top = startY, y = startY;
+    const x0 = () => M + col * (colW + GUT);
+    const next = () => { if (col < L.cols - 1) { col++; y = top; } else { if (draw) doc.addPage(); page++; col = 0; top = y = 56; } };
+    // On the last page, an optional cap keeps the columns balanced
+    const limit = () => (cap && page === capPage) ? Math.min(maxY, top + cap) : maxY;
+    const freshH = () => maxY - (col < L.cols - 1 ? top : 56);
+    const head = (name, n, cont) => {
+      const x = x0();
+      if (draw) {
+        set("helvetica","bold",cont ? L.hfs - 1 : L.hfs, cont ? C.muted : C.green);
+        doc.text((name || "Unnamed room").toUpperCase() + (cont ? " (CONTINUED)" : ""), x, y, { charSpace: cont ? 1.1 : 1.5 });
+        if (!cont) {
+          set("helvetica","normal",L.hfs - 1,C.muted); doc.text(`${n} task${n===1?"":"s"}`, x + colW, y, { align:"right" });
+          doc.setDrawColor(...C.gold); doc.setLineWidth(0.6); doc.line(x, y + 5, x + colW, y + 5);
+        }
+      }
+      y += L.head - 4;
+    };
+    bl.forEach(b => {
+      // Keep a room together: move it to a fresh column/page if it fits there but not here
+      if (y > top && y + b.h > limit() && b.h <= freshH()) next();
+      if (y + L.head + (b.rows[0] ? b.rows[0].h : 0) > maxY) next();
+      head(b.r.name, b.rows.length, false);
+      b.rows.forEach((rw, idx) => {
+        if (y + rw.h - L.pad > maxY) { next(); head(b.r.name, 0, true); }
+        if (draw) {
+          const x = x0();
+          doc.setDrawColor(...C.box); doc.setLineWidth(0.9); doc.roundedRect(x + 2, y - L.box + 1.5, L.box, L.box, 2, 2, "S");
+          set("helvetica","normal",L.fs,rw.i.team ? C.muted : C.ink);
+          doc.text(rw.lines, x + 20, y, { lineHeightFactor: L.lh / L.fs });
+          if (rw.i.team) {
+            set("helvetica","bold",6.8,[255,255,255]);
+            doc.setFillColor(...C.green); doc.roundedRect(x + colW - tagW, y - 8.8, tagW, 11.5, 3, 3, "F");
+            doc.text(s.teamTag.toUpperCase(), x + colW - tagW/2, y - 0.9, { align:"center" });
+          }
+          if (idx < b.rows.length - 1) { doc.setDrawColor(...C.line); doc.setLineWidth(0.5); doc.line(x + 20, y + rw.h - L.lh + 1.5, x + colW, y + rw.h - L.lh + 1.5); }
+        }
+        y += rw.h;
+      });
+      y += L.gap;
+    });
+    return page;
+  }
+  // Short lists: roomy single column. Medium: tighter single column. Long: two columns.
+  // Long: two columns, compact if that saves a page.
+  let layout = LAYOUTS.find(L => L.cols === 1 && place(L, false) === 1);
+  if (!layout) { const two = LAYOUTS[2], comp = LAYOUTS[3]; layout = place(comp, false) < place(two, false) ? comp : two; }
+  let cap = 0; const pagesN = place(layout, false);
+  if (layout.cols > 1) {
+    // Smallest column height that still fits: balances the two columns on the last page
+    let lo = 40, hi = maxY;
+    while (hi - lo > 4) { const mid = (lo + hi) / 2; if (place(layout, false, mid, pagesN) === pagesN) hi = mid; else lo = mid; }
+    cap = hi + 2;
+  }
+  place(layout, true, cap, pagesN);
+  doc.__layout = layout.name;
 
   // Footer on every page
   const pages = doc.getNumberOfPages();
@@ -959,8 +1013,16 @@ function bind(){
   if (parts[2] === "r") bindRoom(w, w.rooms.find(r => r.id === parts[3]));
   if (parts[2] === "finish") bindFinish(w);
   if (parts[2] === "record") bindRecord(w);
+  if (parts[2] === "review") bindReview(w);
 }
 
+function bindWho(container, roomOf, w){
+  container.querySelectorAll("[data-who]").forEach(b => b.onclick = () => {
+    const r = roomOf(b), it = r.items.find(i => i.id === b.dataset.who); if (!it) return;
+    it.team = b.dataset.v === "1"; touch(w);
+    b.parentElement.querySelectorAll("button").forEach(x => { const on = (x.dataset.v === "1") === it.team; x.classList.toggle("on", on); x.classList.toggle("team", on && it.team); });
+  });
+}
 function autoGrow(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 
 function bindRoom(w, r){
@@ -972,17 +1034,14 @@ function bindRoom(w, r){
     list.innerHTML = itemsHTML(r);
     list.parentElement.style.display = r.items.length ? "" : "none";
     const n = r.items.length; countEl.textContent = n ? `${n}` : "";
-    hint.innerHTML = n ? "Tap a task to edit it. Tap Owner to switch who handles it." :
+    hint.innerHTML = n ? `Tap a task to edit it. Tap Owner or ${esc(db.settings.teamTag)} to set who handles it.` :
       `Tap the <b>green mic</b> and say one task, like "Clear everything off the counters." Tap again when you're done.<br>End with <b>"our team will do it"</b> to tag it ${esc(db.settings.teamTag)}.`;
     list.querySelectorAll("textarea").forEach(t => {
       autoGrow(t);
       t.oninput = () => { r.items.find(i => i.id === t.dataset.item).text = t.value; autoGrow(t); touch(w); };
       t.onblur = () => { if (!t.value.trim()) { r.items = r.items.filter(i => i.id !== t.dataset.item); touch(w); drawItems(); } };
     });
-    list.querySelectorAll("[data-who]").forEach(b => b.onclick = () => {
-      const it = r.items.find(i => i.id === b.dataset.who); it.team = !it.team; touch(w);
-      b.classList.toggle("team", it.team); b.textContent = it.team ? db.settings.teamTag + " team" : "Owner";
-    });
+    bindWho(list, () => r, w);
     list.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
       const idx = r.items.findIndex(i => i.id === b.dataset.del), [gone] = r.items.splice(idx, 1);
       touch(w); drawItems();
@@ -1030,10 +1089,7 @@ function bindRoom(w, r){
 function bindFinish(w){
   const msg = document.getElementById("msg");
   msg.oninput = () => { w.message = msg.value; touch(w); };
-  document.querySelectorAll("[data-tone]").forEach(b => b.onclick = () => {
-    w.tone = b.dataset.tone; w.message = ""; touch(w); msg.value = buildMessage(w);
-    document.querySelectorAll("[data-tone]").forEach(x => x.classList.toggle("on", x === b));
-  });
+
 }
 
 const actions = {
