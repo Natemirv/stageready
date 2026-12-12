@@ -428,12 +428,16 @@ function viewWalk(w){
     <div class="card pending" style="margin-top:16px;padding:16px">
       <div style="font-weight:600">Recording not sorted yet</div>
       <div class="sub" style="color:var(--muted);font-size:14px;margin:2px 0 12px">${wordCount(w.transcript)} words saved</div>
+      ${w.sortError ? `<div style="color:var(--danger);font-size:14px;margin:-4px 0 12px">${esc(w.sortError)}${aiReady() ? "" : ` <a href="#/settings" style="color:var(--green);font-weight:600">Open Settings</a>`}</div>` : ""}
       <div class="btn-row">
         <button class="btn btn-ghost" data-go="#/w/${w.id}/record">Keep recording</button>
-        <button class="btn btn-primary" data-act="sort">Sort it</button>
+        <button class="btn btn-primary" data-act="sort">Sort with AI</button>
       </div>
+      ${w.sortError ? `<button class="btn" style="margin-top:6px;font-size:14px;color:var(--muted);font-weight:500" data-act="sort-basic">No signal? Sort without AI (less accurate)</button>` : ""}
+      <details style="margin-top:10px"><summary style="font-size:14px;color:var(--muted)">Show what was recorded</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(w.transcript)}</div></details>
     </div>` : `
     <button class="btn btn-primary" style="margin-top:16px;padding:18px" data-go="#/w/${w.id}/record">${ICON.mic} ${w.rooms.length ? "Record more" : "Start walkthrough"}</button>`}
+    <div class="hint" style="text-align:left;padding:8px 4px 0">${aiReady() ? "AI sorting is connected." : `AI sorting isn't connected on this phone yet. <a href="#/settings" style="color:var(--green);font-weight:600">Set it up</a>`}</div>
     <div class="section-label"><span>Rooms</span><span>${n} task${n===1?"":"s"}</span></div>
     ${w.rooms.length ? "" : `<div class="empty" style="padding:8px 16px 16px">Tap <b>Start walkthrough</b> and talk your way through the house. Rooms and tasks show up here.</div>`}
     ${w.rooms.map(r => {
@@ -449,6 +453,7 @@ function viewWalk(w){
       <button class="btn btn-ghost" data-act="add-room">${ICON.plus} Add room by hand</button>
       <button class="btn btn-primary" data-go="#/w/${w.id}/finish" ${n ? "" : "disabled style='opacity:.45'"}>${ICON.doc} Finish &amp; create PDF</button>
     </div>
+    ${(w.transcripts || []).length ? `<details class="card" style="margin-top:16px;padding:12px 16px"><summary style="font-weight:600;color:var(--green)">Original recording (${wordCount(w.transcripts.join(" "))} words)</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:10px;color:var(--ink)">${esc(w.transcripts.join("\n\n"))}</div></details>` : ""}
     <button class="danger-link" data-act="del-walk">Delete walkthrough</button>
   </main>`;
 }
@@ -458,6 +463,7 @@ const wordCount = t => (String(t || "").trim().match(/\S+/g) || []).length;
 function viewRecord(w){
   return topbar(w.address || "Walkthrough", `#/w/${w.id}`) + `
   <main style="padding-bottom:calc(130px + var(--safe-b))">
+    ${aiReady() ? "" : `<div class="rec-tip" style="background:#f6e3de;color:#7a2f1f">AI sorting isn't connected on this phone yet. You can still record, but connect it in <a href="#/settings" style="color:#7a2f1f;font-weight:700">Settings</a> before you tap Done.</div>`}
     <div class="rec-tip">Walk in and say the room name, then what needs to happen. Example: <i>"Kitchen. Clear everything off the counters. Take the magnets off the fridge. Living room. Move the piano, our team will do it."</i></div>
     <div class="card">
       <div class="rec-status"><span class="rec-dot" id="recDot"></span><span id="recLabel">Ready</span><span class="rec-time" id="recWords"></span></div>
@@ -508,14 +514,22 @@ function recSession(){
   try { r = new SR(); } catch(e){ R.on = false; R.blocked = true; recUI(); return; }
   r.lang = "en-US"; r.continuous = true; r.interimResults = true;
   R.r = r; R.final = []; R.interim = ""; R.started = false;
-  r.onstart = () => { R.started = true; R.fails = 0; };
+  const alive = () => { R.started = true; R.fails = 0; };
+  r.onstart = alive; r.onaudiostart = alive; r.onsoundstart = alive;
   r.onresult = e => {
     if (R.r !== r) return;
+    alive();
     const fin = []; let inter = "";
     for (let i = 0; i < e.results.length; i++) {
       const t = e.results[i][0].transcript;
       if (e.results[i].isFinal) fin.push(t.trim()); else inter += t;
     }
+    // iOS Safari sometimes wipes its result list mid-session. If the new text
+    // isn't a continuation of what we had, save what we had before replacing it.
+    const before = [...R.final, R.interim].filter(Boolean).join(" ").trim();
+    const after = [...fin, inter.trim()].filter(Boolean).join(" ").trim();
+    const norm = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, "");
+    if (before && (after.length < before.length * 0.8 || !norm(after).startsWith(norm(before).slice(0, 12)))) recCommit();
     R.final = fin; R.interim = inter.trim();
     R.w.pending = [...fin, R.interim].filter(Boolean).join("\n"); save();   // survives the app being closed
     recUI();
@@ -536,7 +550,7 @@ function recSession(){
   };
   try { r.start(); } catch(e){ R.r = null; R.on = false; R.blocked = true; recUI(); return; }
   // If iOS refuses to restart without a tap, show the Resume state instead of hanging
-  setTimeout(() => { if (R.r === r && !R.started && R.on) { try{ r.abort(); }catch(_){} R.r = null; recCommit(); R.on = false; R.blocked = true; recUI(); } }, 4000);
+  setTimeout(() => { if (R.r === r && !R.started && R.on) { try{ r.abort(); }catch(_){} } }, 8000); // onend then retries, then shows Resume
 }
 function recStart(w){
   if (!SR) { toast("Voice input isn't supported here. Use the keyboard mic in the text box."); return; }
@@ -596,35 +610,53 @@ async function aiSort(text){
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 90000);
   try {
     const res = await fetch(s.aiUrl, { method: "POST", signal: ctrl.signal,
-      headers: { "Content-Type": "application/json", "X-App-Passcode": s.aiPass },
+      headers: { "Content-Type": "application/json", "X-App-Passcode": s.aiPass.trim() },
       body: JSON.stringify({ transcript: text, teamName: s.teamName }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ("error " + res.status));
     return data.rooms || [];
   } finally { clearTimeout(timer); }
 }
+const aiReady = () => !!((db.settings.aiUrl || "").trim() && (db.settings.aiPass || "").trim());
+async function testAI(btn){
+  const out = document.getElementById("aiTestResult");
+  const show = (ok, msg) => { if (out) { out.textContent = msg; out.style.color = ok ? "var(--green)" : "var(--danger)"; } };
+  if (!aiReady()) { show(false, "Enter the passcode first."); return; }
+  btn.disabled = true; const label = btn.textContent; btn.textContent = "Testing…"; show(true, "");
+  try {
+    const rooms = await aiSort("okay kitchen um clear everything off the counters and the fridge magnets come off too\nliving room the piano moves out our team will handle that");
+    const n = rooms.reduce((k, r) => k + (r.tasks || []).length, 0);
+    show(true, `Connected. Test sorted into ${rooms.length} rooms and ${n} tasks.`);
+  } catch(e) {
+    show(false, /passcode/i.test(e.message) ? "Wrong passcode. It must match APP_PASSCODE in Cloudflare exactly." : "Not working: " + e.message);
+  } finally { btn.disabled = false; btn.textContent = label; }
+}
 let sorting = false;
-async function sortWalk(w, btn){
+async function sortWalk(w, btn, mode){
   if (sorting) return;
   recPause();
   await new Promise(r => setTimeout(r, recorder && recorder.r ? 1300 : 50));
   const ta = document.getElementById("recText"); if (ta && ta.style.display !== "none") { w.transcript = ta.value; }
   const text = (w.transcript || "").trim();
   if (!text) { toast("Nothing recorded yet."); return; }
-  sorting = true;
-  if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Sorting…`; }
-  let rooms, how = "ai";
-  try { rooms = await aiSort(text); }
-  catch(e) {
-    rooms = ruleSort(text); how = "basic";
-    toast(e.message === "not set up" ? "AI sorting isn't set up yet, so I used basic sorting. Check the rooms." :
-      (navigator.onLine === false ? "No signal, so I used basic sorting. Check the rooms." : "AI sorting failed (" + e.message + "), so I used basic sorting. Check the rooms."));
-  }
-  sorting = false;
+  let rooms, how = mode === "basic" ? "basic" : "ai";
+  if (how === "ai") {
+    if (!aiReady()) { w.sortError = "AI sorting isn't connected on this phone. Open Settings, enter the passcode, and tap Test connection."; touch(w); if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render(); return; }
+    sorting = true;
+    if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Sorting with AI…`; }
+    try { rooms = await aiSort(text); w.sortError = ""; }
+    catch(e) {
+      sorting = false;
+      w.sortError = navigator.onLine === false ? "No internet connection right now. Your recording is saved. Tap Sort with AI again once you have signal."
+        : (/passcode/i.test(e.message) ? "The passcode on this phone doesn't match. Fix it in Settings, then tap Sort with AI." : "AI sorting failed (" + e.message + "). Your recording is saved. Tap Sort with AI to try again.");
+      touch(w); if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render(); return;
+    }
+    sorting = false;
+  } else rooms = ruleSort(text);
   const added = mergeRooms(w, rooms);
-  w.transcripts = (w.transcripts || []).concat([text]); // keep the original words, just in case
-  w.transcript = ""; recorder = null; touch(w);
-  if (how === "ai") toast(`Sorted ${added} task${added===1?"":"s"} into ${rooms.length} room${rooms.length===1?"":"s"}. Tap a room to edit.`);
+  w.transcripts = (w.transcripts || []).concat([text]); // keep the original words
+  w.transcript = ""; w.sortError = ""; recorder = null; touch(w);
+  toast(how === "ai" ? `Sorted ${added} task${added===1?"":"s"} into ${rooms.length} room${rooms.length===1?"":"s"}. Check each room.` : `Basic sort made ${added} tasks. Please check them carefully.`);
   if (location.hash !== `#/w/${w.id}`) go(`#/w/${w.id}`); else render();
 }
 
@@ -650,6 +682,7 @@ function viewRoom(w, r){
     <p class="hint" id="itemsHint"></p>
     <div class="stack" style="margin-top:18px">
       <button class="btn btn-ghost" data-act="next-room">${ICON.plus} Next room</button>
+      <button class="danger-link" style="margin-top:8px" data-act="del-room">Delete this room</button>
     </div>
   </main>
   <div class="dock"><div class="dock-inner">
@@ -730,7 +763,8 @@ function viewSettings(){
       <div class="field"><label>Sorting service URL</label><input data-set="aiUrl" value="${esc(s.aiUrl)}" placeholder="https://stageready-ai.yourname.workers.dev" autocapitalize="off" autocorrect="off" inputmode="url"></div>
       <div class="field"><label>Passcode</label><input data-set="aiPass" type="password" value="${esc(s.aiPass)}" placeholder="Ask Nate" autocapitalize="off" autocorrect="off"></div>
     </div>
-    <p class="hint" style="text-align:left">Without these, recordings are sorted with basic rules on the phone, which is less accurate.</p>
+    <div class="btn-row" style="margin-top:10px"><button class="btn btn-ghost" data-act="test-ai">Test connection</button></div>
+    <p class="hint" id="aiTestResult" style="text-align:left;font-weight:600">${aiReady() ? "" : "Enter the passcode (the same one as APP_PASSCODE in Cloudflare), then tap Test connection."}</p>
     <div class="section-label"><span>Contact info</span></div>
     <div class="card">
       <div class="toggle-row"><div><div class="t">Show on PDF</div><div class="d">Adds names, phones and emails to the footer</div></div>
@@ -741,7 +775,7 @@ function viewSettings(){
       <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
       <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
     </div>`).join("")}
-    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v2.0</div>
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v2.1</div>
   </main>`;
 }
 
@@ -1008,8 +1042,20 @@ const actions = {
     db.walks.push(w); save(); go(`#/w/${w.id}`);
     setTimeout(() => document.querySelector('[data-walk="address"]')?.focus(), 80);
   },
+  "test-ai": (w, b) => testAI(b),
   "sort": (w, b) => sortWalk(w, b),
+  "sort-basic": (w, b) => sortWalk(w, b, "basic"),
   "add-room": w => { const r = { id: uid(), name:"", items:[] }; w.rooms.push(r); touch(w); go(`#/w/${w.id}/r/${r.id}`); },
+  "del-room": (w, b) => {
+    const rid = location.hash.split("/")[4];
+    const idx = w.rooms.findIndex(r => r.id === rid); if (idx < 0) return;
+    if (!b.dataset.armed && w.rooms[idx].items.length) {
+      b.dataset.armed = "1"; b.textContent = `Tap again to delete ${w.rooms[idx].items.length} task${w.rooms[idx].items.length===1?"":"s"}`;
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Delete this room"; } }, 4000); return;
+    }
+    const [gone] = w.rooms.splice(idx, 1); touch(w); go(`#/w/${w.id}`);
+    setTimeout(() => toast(`Deleted ${gone.name || "room"}.`, "Undo", () => { w.rooms.splice(idx, 0, gone); touch(w); render(); }), 100);
+  },
   "next-room": w => {
     const cur = location.hash.split("/")[4];
     const room = w.rooms.find(r => r.id === cur);
