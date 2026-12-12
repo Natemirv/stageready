@@ -497,7 +497,7 @@ function viewSettings(){
       <div class="field"><label>Phone</label><input data-contact="${i}" data-k="phone" type="tel" value="${esc(c.phone)}" placeholder="(914) 555-0100"></div>
       <div class="field"><label>Email</label><input data-contact="${i}" data-k="email" type="email" value="${esc(c.email)}" placeholder="name@houlihanlawrence.com" autocapitalize="off"></div>
     </div>`).join("")}
-    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v1</div>
+    <div class="footer-note">Settings and walkthroughs stay on this phone. Nothing is uploaded.<br>StageReady v1.1</div>
   </main>`;
 }
 
@@ -794,7 +794,10 @@ const actions = {
 window.addEventListener("hashchange", e => {
   const m = (e.oldURL.split("#")[1] || "").match(/^\/w\/([^/]+)\/r\/([^/]+)/);
   if (!m) return; const w = findWalk(m[1]); if (!w) return;
-  const before = w.rooms.length; w.rooms = w.rooms.filter(r => r.name.trim() || r.items.length);
+  // Only drop the room we just left, and only if it is empty (never the room we're going to)
+  const leftId = m[2], toId = (location.hash.match(/\/r\/([^/]+)/) || [])[1];
+  const before = w.rooms.length;
+  w.rooms = w.rooms.filter(r => r.id !== leftId || r.id === toId || r.name.trim() || r.items.length);
   if (w.rooms.length !== before) { save(); if (location.hash === `#/w/${w.id}`) render(); }
 });
 
