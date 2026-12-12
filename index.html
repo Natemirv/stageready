@@ -217,7 +217,7 @@ const defaultSettings = () => ({
     { name: "Jocelyn Burton", phone: "", email: "" },
   ],
   customLogo: null,
-  aiUrl: "",
+  aiUrl: "https://stageready-ai.nate-mirvis.workers.dev",
   aiPass: "",
 });
 
@@ -225,7 +225,7 @@ let db = load();
 function load(){
   try{
     const raw = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (raw && raw.walks) { raw.settings = Object.assign(defaultSettings(), raw.settings); return raw; }
+    if (raw && raw.walks) { raw.settings = Object.assign(defaultSettings(), raw.settings); if (!raw.settings.aiUrl) raw.settings.aiUrl = defaultSettings().aiUrl; return raw; }
   }catch(e){}
   return { walks: [], settings: defaultSettings() };
 }
